@@ -27,7 +27,7 @@
     "@playwright/test": "1.65.1",
     "pngjs": "7.0.0",
     "vite": "8.4.0",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "homepage": "https://gitguy268.github.io/flashnack/",
   "repository": {
