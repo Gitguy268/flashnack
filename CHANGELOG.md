@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (2026-12-20)
+
+- **Photo-real ONE35 V2:** the 3D camera is rebuilt in Forma from the shop's product photos (`npm run model`): a rounded body with a mould seam, a band that wraps it, a lofted grip with leatherette, a stepped lens with coated glass, a ribbed flash with a chrome reflector and xenon tube, a knurled winder, the viewfinder, switch, LED, USB-C port and strap slots. Crystal bodies are hollow shells with the parts inside.
+- **Path traced:** when the camera is still, three-gpu-pathtracer renders it under a Poly Haven studio light on grey paper, with depth of field; dragging draws it live and it sharpens again when let go. Slow or software GPUs keep the ordinary renderer, and so do the two crystal colours for now (path tracing can turn their clear shells almost black in Chromium on a Mac).
+- **Start screen:** a larger product photo of the camera that shows at once (a finished render), with the live 3D underneath once touched. It no longer spins by itself.
+- The model, light and poster are kept offline like the rest of the app.
+
 ## 0.2.0 (2026-11-23)
 
 - **Film looks:** the six Flashback app looks (Gold, Classic, Dispo, Beta, Cine, Retro Haze), 16 popular film and era looks, and a search over 359 looks with decade, kind and feel words (`y2k`, `80s`, `polaroid`, `b&w`…) and chips. Sources: t3mujinpack (MIT), Pat David's RawTherapee set (CC BY-SA 4.0), CSSgram (MIT) and Flashnack's own era looks. Film looks run after the tone curve on display colours, with a strength slider.

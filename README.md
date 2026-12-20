@@ -80,16 +80,18 @@ The free decade packs we found don't allow sharing them, which is why the 60s to
 
 ## The ONE35 V2 in 3D
 
-![The ONE35 V2 model turning, black with the yellow band](docs/images/camera-3d.webp)
+![The ONE35 V2 model, black with the yellow band, path traced on grey studio paper](docs/images/camera-3d.webp)
 
-The start screen has a 3D ONE35 V2 that turns by itself. Click it for the full view, then:
+The start screen shows a ONE35 V2 as a product photo. When you touch it, the live 3D model takes over: drag to turn it, and once you let go it sharpens back into a photo in a second or two. Click it for the full view, then:
 
 - drag to turn it and scroll to zoom;
 - press the shutter;
 - slide the flash switch (the ready light on the back blinks while the flash charges);
 - roll the winder to wind on.
 
-It comes in all eight colours: black with yellow or orange, white with red, teal or pink, cream with coffee, and crystal with orange or teal. The crystal bodies show the battery and board inside. The model is built in code from published sizes and review photos. It is not an official model and leaves off Flashback's logo.
+It comes in all eight colours: black with yellow or orange, white with red, teal or pink, cream with coffee, and crystal with orange or teal. The crystal bodies are hollow clear shells with the battery, board and wires inside.
+
+The model is made in [Forma](https://github.com/wrong-nebula/sculta) from the shop's product photos: `npm run model` runs [models/one35-v2.mjs](models/one35-v2.mjs), which writes the Forma script ([models/one35-v2.forma](models/one35-v2.forma)) and builds `public/models/one35-v2.glb` (with `forma` on your PATH, or `FORMA=/path/to/forma`). In the browser it is lit by a studio HDRI from Poly Haven and path traced with three-gpu-pathtracer. Browsers without float render targets, software WebGL and GPUs that manage fewer than four samples in 2.5 s get the ordinary renderer instead. So do the two crystal colours for now: in Chromium on a Mac, the path tracer can render their hollow clear shells almost black. The start screen picture is a finished render (`public/one35-poster.webp`, made by `scripts/render-poster.mjs`), so it shows before any 3D has loaded. It is not an official model and leaves off Flashback's logo.
 
 ## What it opens
 
@@ -215,6 +217,6 @@ Settings you change in **Fine-tune the look** and the look you picked are rememb
 
 ## Licence and credits
 
-Flashnack is [GPL-3.0](LICENSE), the same licence as LoFi Logic, which it is ported from. The colour pipeline, shaders, LUTs, grain textures and look settings come from [lofilogic/flashback-raw-editor](https://github.com/lofilogic/flashback-raw-editor), and each ported file names its source. The film looks have their own sources and licences (see [Where the 359 looks come from](#film-looks)); the six Flashback app looks are Flashback's and not covered by the GPL. [NOTICE](NOTICE) lists everything, with the bundled libraries: fflate (MIT), @jsquash/jpeg with MozJPEG (Apache-2.0), libraw-wasm with LibRaw (ISC, LGPL-2.1/CDDL), three.js (MIT) and the Archivo font (OFL-1.1).
+Flashnack is [GPL-3.0](LICENSE), the same licence as LoFi Logic, which it is ported from. The colour pipeline, shaders, LUTs, grain textures and look settings come from [lofilogic/flashback-raw-editor](https://github.com/lofilogic/flashback-raw-editor), and each ported file names its source. The film looks have their own sources and licences (see [Where the 359 looks come from](#film-looks)); the six Flashback app looks are Flashback's and not covered by the GPL. [NOTICE](NOTICE) lists everything, with the bundled libraries: fflate (MIT), @jsquash/jpeg with MozJPEG (Apache-2.0), libraw-wasm with LibRaw (ISC, LGPL-2.1/CDDL), three.js, three-gpu-pathtracer and three-mesh-bvh (MIT), a Poly Haven studio HDRI (CC0) and the Archivo font (OFL-1.1).
 
 Flashnack is an independent project. It is not made by or affiliated with LoFi Logic or Flashback.

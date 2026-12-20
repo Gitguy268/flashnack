@@ -59,5 +59,14 @@ Third-party software bundled in the built app:
     @fontsource-variable/archivo
   - three.js 0.187.0 by the three.js authors, MIT licence (the 3D camera;
     loaded only when it is shown)
+  - three-gpu-pathtracer 0.0.28 by Garrett Johnson, MIT licence, and
+    three-mesh-bvh 0.9.18 by Garrett Johnson, MIT licence (path tracing the
+    3D camera)
+  - "Studio Small 09" HDRI by Sergej Majboroda, Poly Haven, CC0
+    (public/env/studio_small_09.hdr, https://polyhaven.com/a/studio_small_09)
+
+The 3D ONE35 V2 (models/, public/models/one35-v2.glb, public/one35-poster.webp)
+is Flashnack's own, made with Forma from published sizes and product photos,
+and is GPL-3.0 like the rest of Flashnack. It is not an official Flashback model.
 
 Development tools (not shipped): Vite, Vitest, Playwright (Apache-2.0), pngjs (MIT).

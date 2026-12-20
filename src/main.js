@@ -801,12 +801,15 @@ function setupCamera3D() {
   const mini = $('cam3d-mini'), dialog = $('cam3d');
   if (!hasWebGL) { mini.hidden = true; return; }
   let colourway = store.get('colourway', 'black-yellow');
-  // Load three.js once the page is idle, then show the camera spinning on the empty screen.
+  // The poster is a finished path-traced render of the default colourway: it shows at once,
+  // and the live 3D (loaded when the page is idle) stays asleep under it until touched.
+  const poster = colourway === 'black-yellow';
+  if (poster) mini.style.backgroundImage = `url(${import.meta.env.BASE_URL}one35-poster.webp)`;
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
   idle(async () => {
     try {
       const { mountCamera3D } = await loadCam3d();
-      S.cam3dMini = mountCamera3D(mini, { colourway, autoRotate: true, zoom: false });
+      S.cam3dMini = mountCamera3D(mini, { colourway, zoom: false, dormant: poster });
     } catch (e) { console.warn('[flashnack] 3D camera unavailable:', e); mini.hidden = true; }
   });
   let downAt = null;

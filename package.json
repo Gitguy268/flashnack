@@ -1,11 +1,12 @@
 {
   "name": "flashnack",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Develop Flashback ONE35 RAW photos in your browser with film looks. A web port of LoFi Logic.",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
+    "model": "node models/one35-v2.mjs",
     "dev": "vite --port 5291",
     "build": "vite build",
     "preview": "vite preview --port 5292",
@@ -21,7 +22,9 @@
     "@jsquash/jpeg": "1.6.0",
     "fflate": "0.8.4",
     "libraw-wasm": "1.6.0",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "three-gpu-pathtracer": "0.0.28",
+    "three-mesh-bvh": "0.9.18"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

@@ -15,3 +15,9 @@ playwright-report/
 .lut-src/
 # macOS metadata files on exFAT drives
 ._*
+
+# Reference photos of the real camera (not ours to publish)
+.ref/
+
+# Forma preview renders (node models/one35-v2.mjs --preview)
+models/*-preview.png
