@@ -21,3 +21,6 @@ playwright-report/
 
 # Forma preview renders (node models/one35-v2.mjs --preview)
 models/*-preview.png
+
+# Rust build output (npm run wasm)
+wasm/target/

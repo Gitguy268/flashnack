@@ -184,7 +184,7 @@ ACEScg  ->  exposure · white balance · tint · push/pull
         ->  JPEG
 ```
 
-The decode runs in a Web Worker. The render runs in WebGPU compute shaders, ported unchanged from LoFi Logic's WGSL. In browsers without WebGPU the same stages run in JavaScript, in a second worker. That is slower, so the preview shows a half-size draft while you drag and the full render once you stop.
+The decode runs in a Web Worker. The render runs in WebGPU compute shaders, ported unchanged from LoFi Logic's WGSL. In browsers without WebGPU the same stages run on the CPU, in a second worker: JavaScript, with the slowest loops (chroma noise reduction, blurs and colour fringing) in Rust, compiled to WebAssembly. On an M4 MacBook Air a full Disposable render takes about 2 s that way, against 8 s in JavaScript alone. That is still slower than the GPU, so the preview shows a half-size draft while you drag and the full render once you stop.
 
 <details>
 <summary><b>Checked against the desktop app</b></summary>

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Faster without WebGPU:** the slowest loops of the CPU renderer (chroma noise reduction, blurs, colour fringing) now run in Rust, compiled to WebAssembly. A full render on an M4 goes from about 8 s to 2 s, with the same picture. Browsers that cannot load it keep using JavaScript.
+
 ## 0.3.0 (2026-12-20)
 
 - **Photo-real ONE35 V2:** the 3D camera is rebuilt in Forma from the shop's product photos (`npm run model`): a rounded body with a mould seam, a band that wraps it, a lofted grip with leatherette, a stepped lens with coated glass, a ribbed flash with a chrome reflector and xenon tube, a knurled winder, the viewfinder, switch, LED, USB-C port and strap slots. Crystal bodies are hollow shells with the parts inside.

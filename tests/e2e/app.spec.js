@@ -73,16 +73,22 @@ test('roll: pick a look, edit, skip one, export a zip', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('CPU renderer exports one photo', async ({ page }) => {
-  const errors = await open(page, '?cpu');
-  expect(await page.evaluate(() => window.flashnack.engine.backendName)).toBe('cpu');
-  await addAndWait(page, samples(1));
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
-  expect(dl.suggestedFilename()).toMatch(/_disp\.jpg$/);
-  const size = jpegSize(new Uint8Array(readFileSync(await dl.path())));
-  expect(size.w).toBeGreaterThan(100);
-  expect(errors).toEqual([]);
-});
+for (const wasm of [true, false]) {
+  test(`CPU renderer exports one photo ${wasm ? 'with' : 'without'} WebAssembly`, async ({ page }) => {
+    const warnings = [];
+    page.on('console', (m) => { if (m.text().includes('[flashnack] WebAssembly')) warnings.push(m.text()); });
+    if (!wasm) await page.route('**/kernels-*.wasm', (r) => r.abort());
+    const errors = await open(page, '?cpu');
+    expect(await page.evaluate(() => window.flashnack.engine.backendName)).toBe('cpu');
+    await addAndWait(page, samples(1));
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
+    expect(dl.suggestedFilename()).toMatch(/_disp\.jpg$/);
+    const size = jpegSize(new Uint8Array(readFileSync(await dl.path())));
+    expect(size.w).toBeGreaterThan(100);
+    expect(errors).toEqual([]);
+    expect(warnings).toHaveLength(wasm ? 0 : 1);
+  });
+}
 
 test('phone width has no sideways scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

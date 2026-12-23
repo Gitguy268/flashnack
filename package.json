@@ -13,6 +13,8 @@
     "luts": "node scripts/convert-luts.mjs",
     "luts:cssgram": "node scripts/render-cssgram.mjs .lut-src/CSSgram .lut-src/cssgram-out",
     "luts:build": "node scripts/build-luts.mjs",
+    "wasm": "node scripts/build-wasm.mjs",
+    "bench:cpu": "node scripts/bench-cpu.mjs",
     "test": "vitest run",
     "e2e": "playwright test",
     "start": "vite build && vite preview --port 5292 --open"
