@@ -19,6 +19,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Build the WebAssembly from source as well, and test and ship that one below.
+      - run: cargo fmt --check && cargo clippy --release --locked -- -D warnings
+        working-directory: wasm
+      - run: npm run wasm
+      - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       # No GPU on the runner: the app falls back to its CPU renderer.

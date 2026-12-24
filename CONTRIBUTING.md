@@ -25,6 +25,18 @@ npm run e2e        # Playwright against the build, with synthetic DNGs
 
 On a Mac, Playwright's Chromium gets a real WebGPU adapter. Elsewhere, and on GitHub's runners, the app falls back to the CPU renderer, so CI tests that path.
 
+## WebAssembly kernels
+
+The slowest loops of the CPU renderer are in Rust (`wasm/src/lib.rs`). The built file, `src/cpu/kernels.wasm`, is committed, so you only need Rust to change them:
+
+```bash
+npm run wasm        # needs rustup; builds src/cpu/kernels.wasm
+npm test            # compares every kernel with the JavaScript in src/cpu/backend.js
+npm run bench:cpu   # times both, stage by stage
+```
+
+Keep the JavaScript version of a stage in step with the Rust one. The tests use it as the reference, and the app uses it when WebAssembly does not load. On an exFAT drive, set `CARGO_TARGET_DIR` to a folder on the internal disk.
+
 ## Parity with LoFi Logic
 
 The render pipeline is a port of [LoFi Logic](https://github.com/lofilogic/flashback-raw-editor), and it is checked against it pixel for pixel.
@@ -44,7 +56,7 @@ The render pipeline is a port of [LoFi Logic](https://github.com/lofilogic/flash
    CPU=1 REF_DIR=<out dir> DNG=photo.dng NAME=photo node tests/parity/run-parity.mjs  # CPU renderer
    ```
 
-On 2026-11-09 the four sample DNGs matched within 1e-5 (max absolute error, 0..1 scale) in all five looks on WebGPU, and two of them within 2e-4 on the CPU renderer.
+On 2026-11-09 the four sample DNGs matched within 1e-5 (max absolute error, 0..1 scale) in all five looks on WebGPU, and two of them within 2e-4 on the CPU renderer. On 2026-12-23 two were within 2e-4 again, both in WebAssembly and in JavaScript.
 
 The first run after starting `npm run dev` can be cut off by Vite reloading the page once ("Execution context was destroyed"); run it again.
 

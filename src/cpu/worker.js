@@ -1,11 +1,21 @@
 // Flashnack - SPDX-License-Identifier: GPL-3.0-only
 // Runs the CPU backend off the main thread. Written 2026-11-09 for Flashnack.
 import { CpuBackend } from './backend.js';
+import { loadKernels } from './kernels.js';
 
 const b = new CpuBackend();
 const images = new Map();
 
-self.onmessage = ({ data: m }) => {
+// Messages wait for this, in order. Without WebAssembly SIMD the JavaScript does the work.
+const ready = fetch(new URL('./kernels.wasm', import.meta.url))
+  .then((r) => { if (!r.ok) throw new Error(`kernels.wasm: ${r.status}`); return r.arrayBuffer(); })
+  .then(loadKernels)
+  .then((k) => { b.kernels = k; })
+  .catch((e) => console.warn('[flashnack] WebAssembly unavailable, using JavaScript:', e));
+
+self.onmessage = ({ data }) => ready.then(() => handle(data));
+
+function handle(m) {
   try {
     if (m.op === 'lut') b.setLut(m.lutId, m.table, m.size);
     else if (m.op === 'droplut') b.dropLut(m.lutId);
@@ -28,4 +38,4 @@ self.onmessage = ({ data: m }) => {
   } catch (e) {
     self.postMessage({ id: m.id, ok: false, error: String(e?.message || e) });
   }
-};
+}

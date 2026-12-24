@@ -62,11 +62,14 @@ window.runParity = async (name, vibes) => {
 };
 log('ready');
 
-// CPU backend against the same references (runs on the main thread here).
+// CPU backend against the same references (runs on the main thread here), in
+// WebAssembly and, as "<look> js", in JavaScript.
 window.runCpuParity = async (name, vibes) => {
   const { CpuBackend } = await import('../../src/cpu/backend.js');
+  const { loadKernels } = await import('../../src/cpu/kernels.js');
   const eng = await Engine.create({ cpu: true });
   const b = new CpuBackend();
+  const kernels = await loadKernels(await (await fetch('/src/cpu/kernels.wasm')).arrayBuffer());
   const buf = await (await fetch('/sample.dng')).arrayBuffer();
   const dev = await eng.develop({ kind: 'v2', buffer: buf });
   const img = { develop: { data: dev.data, w: dev.width, h: dev.height } };
@@ -76,14 +79,19 @@ window.runCpuParity = async (name, vibes) => {
     v.enable_grain = false;
     const table = new Uint16Array(await (await fetch(`/luts/${v.lut}.bin`)).arrayBuffer());
     b.setLut(v.lut, table, 65);
-    const t0 = performance.now();
-    b.bake(img, v, 0);
-    const f = b.render(img, v, defaultAdjustments(), { lutId: v.lut });
-    const ms = performance.now() - t0;
-    const rgb = new Float32Array(f.w * f.h * 3);
-    for (let i = 0, j = 0; i < f.data.length; i += 4, j += 3) { rgb[j] = f.data[i]; rgb[j + 1] = f.data[i + 1]; rgb[j + 2] = f.data[i + 2]; }
     const ref = await fetchF32(`/ref/${name}_${id}_render_f32.bin`);
-    out.results[id] = { ...stats(rgb, ref), render_ms: ms };
+    for (const k of [kernels, null]) {
+      b.kernels = k;
+      img.bakedKey = null;
+      const t0 = performance.now();
+      b.bake(img, v, 0);
+      const f = b.render(img, v, defaultAdjustments(), { lutId: v.lut });
+      const ms = performance.now() - t0;
+      if (b.kernels !== k) throw new Error('WebAssembly failed');
+      const rgb = new Float32Array(f.w * f.h * 3);
+      for (let i = 0, j = 0; i < f.data.length; i += 4, j += 3) { rgb[j] = f.data[i]; rgb[j + 1] = f.data[i + 1]; rgb[j + 2] = f.data[i + 2]; }
+      out.results[k ? id : `${id} js`] = { ...stats(rgb, ref), render_ms: ms };
+    }
   }
   return out;
 };

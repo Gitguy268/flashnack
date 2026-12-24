@@ -5,7 +5,8 @@
 // core/effects.py, https://github.com/lofilogic/flashback-raw-editor).
 // Written 2026-11-09 by Lucas Van De Weerd. Very wide Gaussian blurs (bloom)
 // use three box passes here, so CPU output is close to, not identical with,
-// the GPU output.
+// the GPU output. The slowest loops also exist in WebAssembly (wasm/src/lib.rs);
+// the JavaScript here stays as the reference and for when that does not load.
 
 import { HALATION_SCALES, halationScaleTint, cnrSigmaColor, PROFILE_TONE_CURVE } from '../config.js';
 import { buildToneCurveLut, ACESCG_TO_PROPHOTO_ROWVEC as A2P, PROPHOTO_TO_LINSRGB_ROWVEC as P2S } from '../color.js';
@@ -34,6 +35,17 @@ export class CpuBackend {
     this.luts = new Map();
     this.tone = this.tone.bind(this);
     this.curve = buildToneCurveLut(PROFILE_TONE_CURVE, 4096);
+  }
+
+  /** Run a slow loop in WebAssembly. Returns null when it has to be done in JavaScript. */
+  _fast(name, ...args) {
+    if (!this.kernels) return null;
+    try { return this.kernels[name](...args); } catch (e) {
+      // Most likely out of memory; the module cannot be trusted after that.
+      console.warn('[flashnack] WebAssembly failed, going on in JavaScript:', e);
+      this.kernels = null;
+      return null;
+    }
   }
 
   begin() {}
@@ -105,6 +117,8 @@ export class CpuBackend {
 
   // ---- blurs ----
   _separable(f, k) {
+    const fast = this._fast('separable', f, k);
+    if (fast) return fast;
     const n = k.length, half = n >> 1, { w, h } = f;
     const tmp = new Float32Array(w * h * 4), o = frame(w, h), s = f.data, d = o.data;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -153,7 +167,9 @@ export class CpuBackend {
   blurExp(f, lam) { return lam <= 0 ? f : this._separable(f, expKernel(lam)); }
   disc(f, radius) {
     if (radius <= 0) return f;
-    const r = pyRound(radius), r2 = r * r, { w, h } = f, s = f.data, o = frame(w, h), d = o.data;
+    const r = pyRound(radius), fast = this._fast('disc', f, r);
+    if (fast) return fast;
+    const r2 = r * r, { w, h } = f, s = f.data, o = frame(w, h), d = o.data;
     const offs = [];
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r2) offs.push(dx, dy);
     const n = offs.length / 2;
@@ -219,6 +235,11 @@ export class CpuBackend {
 
   cnr(f, sigma, [thrGreen, thrOther]) {
     if (sigma <= 0 && thrGreen <= 0) return f;
+    let dd = Math.max(5, Math.trunc(sigma) * 2 + 3);
+    if (dd % 2 === 0) dd += 1;
+    const rad = Math.floor(dd / 2), sc = cnrSigmaColor(sigma);
+    const fast = this._fast('cnr', f, sigma, sc, rad, thrGreen, thrOther);
+    if (fast) return fast;
     const { w, h } = f;
     let lab = map(f, (s, d, i) => toLab(s, i, d));
     if (thrGreen > 0) {
@@ -236,9 +257,7 @@ export class CpuBackend {
       lab = o;
     }
     if (sigma > 0) {
-      let dd = Math.max(5, Math.trunc(sigma) * 2 + 3);
-      if (dd % 2 === 0) dd += 1;
-      const rad = Math.floor(dd / 2), r2 = rad * rad, cs = -0.5 / (sigma * sigma), sc = cnrSigmaColor(sigma), cr = -0.5 / (sc * sc);
+      const r2 = rad * rad, cs = -0.5 / (sigma * sigma), cr = -0.5 / (sc * sc);
       const offs = [];
       for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) if (dx * dx + dy * dy <= r2) offs.push(dx, dy, Math.exp((dx * dx + dy * dy) * cs));
       const src = lab.data, o = frame(w, h), d = o.data;
@@ -305,7 +324,6 @@ export class CpuBackend {
   // ---- post-LUT ----
   ca(f, scale, samples = 16) {
     if (scale <= 0) return f;
-    const { w, h } = f, o = frame(w, h), d = o.data, cx = w / 2, cy = h / 2, t = [0, 0, 0];
     const bands = [], scs = [];
     for (let k = 0; k < samples; k++) {
       const tt = samples > 1 ? k / (samples - 1) : 0, s2 = 2 * 0.25 * 0.25;
@@ -313,6 +331,9 @@ export class CpuBackend {
       scs.push(1 / (1 + scale * tt));
     }
     const ws = [0, 1, 2].map((c) => Math.max(bands.reduce((a, b) => a + b[c], 0), 1e-8));
+    const fast = this._fast('ca', f, scs, bands, ws);
+    if (fast) return fast;
+    const { w, h } = f, o = frame(w, h), d = o.data, cx = w / 2, cy = h / 2, t = [0, 0, 0];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       let r = 0, g = 0, b = 0;
       for (let k = 0; k < samples; k++) {
