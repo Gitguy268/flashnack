@@ -20,9 +20,7 @@ Flashnack is a web version of [LoFi Logic](https://github.com/lofilogic/flashbac
 
 ![The snowy field going through the five looks: Disposable, Point & Shoot, Rangefinder, Monochrome and Flashback Classic](docs/images/looks.webp)
 
-<!-- live-links -->
 **Live:** [gitguy268.github.io/flashnack](https://gitguy268.github.io/flashnack/) · [flashnack.vercel.app](https://flashnack.vercel.app)
-<!-- /live-links -->
 
 ## Three steps
 
@@ -112,7 +110,6 @@ The model is made in [Forma](https://github.com/wrong-nebula/sculta) from the sh
 Flashback app: [iOS](https://apps.apple.com/app/flashback-camera/id1601362087) · [Android](https://play.google.com/store/apps/details?id=co.joinflashback.android)
 </details>
 
-<!-- run-steps:start -->
 ## Run it locally, step by step
 
 1. **Install [Node.js](https://nodejs.org) 20** or newer.
@@ -140,7 +137,6 @@ Flashback app: [iOS](https://apps.apple.com/app/flashback-camera/id1601362087) �
    ```
 
 5. **Open <http://localhost:5292/>** in your browser. Press `Ctrl+C` to stop.
-<!-- run-steps:end -->
 
 Opening `index.html` straight from the folder doesn't work, because browsers block the app's workers on `file://` pages. The page says so and points you to `start.command`.
 
