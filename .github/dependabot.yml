@@ -8,6 +8,10 @@ updates:
     open-pull-requests-limit: 3
     labels:
       - dependencies
+    ignore:
+      # Later versions no longer have WebGLPathTracer, which the 3D camera uses.
+      - dependency-name: three-gpu-pathtracer
+      - dependency-name: three-mesh-bvh
 
   - package-ecosystem: github-actions
     directory: /
