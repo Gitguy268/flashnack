@@ -24,7 +24,7 @@
     "@jsquash/jpeg": "1.6.0",
     "fflate": "0.8.4",
     "libraw-wasm": "1.6.0",
-    "three": "0.187.0",
+    "three": "0.188.0",
     "three-gpu-pathtracer": "0.0.28",
     "three-mesh-bvh": "0.9.18"
   },
