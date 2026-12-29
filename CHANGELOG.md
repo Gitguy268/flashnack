@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Faster without WebGPU:** the slowest loops of the CPU renderer (chroma noise reduction, blurs, colour fringing) now run in Rust, compiled to WebAssembly. A full render on an M4 goes from about 8 s to 2 s, with the same picture. Browsers that cannot load it keep using JavaScript.
+- **Faster halation and blurs:** a full Disposable render without WebGPU takes about 10% less time again, with exactly the same picture.
 
 ## 0.3.0 (2026-12-20)
 
