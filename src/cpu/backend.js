@@ -107,10 +107,24 @@ export class CpuBackend {
     }
   }
   upsample(small, w, h) {
-    const o = frame(w, h), d = o.data, rx = small.w / w, ry = small.h / h, t = [0, 0, 0];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      this._bilinear(small, (x + 0.5) * rx - 0.5, (y + 0.5) * ry - 0.5, t);
-      const i = (y * w + x) * 4; d[i] = t[0]; d[i + 1] = t[1]; d[i + 2] = t[2]; d[i + 3] = 1;
+    const o = frame(w, h), d = o.data, s = small.data, rx = small.w / w, ry = small.h / h;
+    // As _bilinear does it, with the places on each row worked out once.
+    const left = new Int32Array(w), right = new Int32Array(w), part = new Float64Array(w);
+    for (let x = 0; x < w; x++) {
+      const p = clampi((x + 0.5) * rx - 0.5, 0, small.w - 1), x0 = Math.floor(p);
+      left[x] = x0 * 4; right[x] = Math.min(x0 + 1, small.w - 1) * 4; part[x] = p - x0;
+    }
+    for (let y = 0, i = 0; y < h; y++) {
+      const p = clampi((y + 0.5) * ry - 0.5, 0, small.h - 1), y0 = Math.floor(p), fy = p - y0;
+      const up = y0 * small.w * 4, down = Math.min(y0 + 1, small.h - 1) * small.w * 4;
+      for (let x = 0; x < w; x++, i += 4) {
+        const a = up + left[x], b = up + right[x], c = down + left[x], e = down + right[x], fx = part[x];
+        for (let k = 0; k < 3; k++) {
+          const top = s[a + k] + (s[b + k] - s[a + k]) * fx, bot = s[c + k] + (s[e + k] - s[c + k]) * fx;
+          d[i + k] = top + (bot - top) * fy;
+        }
+        d[i + 3] = 1;
+      }
     }
     return o;
   }
@@ -185,9 +199,11 @@ export class CpuBackend {
   gainStage(f, g) { return map(f, (s, d, i) => { d[i] = s[i] * g[0]; d[i + 1] = s[i + 1] * g[1]; d[i + 2] = s[i + 2] * g[2]; }); }
 
   halation(f, threshold, blurRadius, strength, warmthPct, k = 20) {
+    const light = new Float64Array(f.w * f.h);
+    for (let i = 0; i < light.length; i++) light[i] = encodeV(Math.max(f.data[i * 4], f.data[i * 4 + 1], f.data[i * 4 + 2]));
     const glows = HALATION_SCALES.map(([rm, off, weight, gf, bf, kind]) => {
       const tint = halationScaleTint(gf, bf, weight, warmthPct), thr = Math.min(threshold + off, 0.98);
-      let mask = map(f, (s, d, i) => { const m = 1 / (1 + Math.exp(-k * (encodeV(Math.max(s[i], s[i + 1], s[i + 2])) - thr))); d[i] = d[i + 1] = d[i + 2] = m; });
+      let mask = map(f, (s, d, i) => { const m = 1 / (1 + Math.exp(-k * (light[i >> 2] - thr))); d[i] = d[i + 1] = d[i + 2] = m; });
       mask = this.blur(mask, 2.0);
       const md = mask.data;
       const hi = map(f, (s, d, i) => { d[i] = s[i] * md[i] * tint[0]; d[i + 1] = s[i + 1] * md[i] * tint[1]; d[i + 2] = s[i + 2] * md[i] * tint[2]; });

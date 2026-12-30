@@ -60,24 +60,43 @@ pub unsafe extern "C" fn separable(img: *mut Px, w: usize, h: usize, kernel: *co
         line[..half].fill(src[0]);
         line[half..half + w].copy_from_slice(src);
         line[half + w..].fill(src[w - 1]);
-        for (out, near) in dst.iter_mut().zip(line.windows(n)) {
-            *out = near
-                .iter()
-                .zip(&kernel)
-                .fold(f32x4_splat(0.0), |sum, (&p, &k)| madd(p, k, sum));
-        }
+        weigh(dst, &kernel, |j| &line[j..j + w]);
     }
     for (y, dst) in img.chunks_exact_mut(w).enumerate() {
-        dst.fill(f32x4_splat(0.0));
-        for (j, &k) in kernel.iter().enumerate() {
+        weigh(dst, &kernel, |j| {
             let from = (y + j).saturating_sub(half).min(h - 1) * w;
-            for (out, &p) in dst.iter_mut().zip(&tmp[from..from + w]) {
-                *out = madd(p, k, *out);
-            }
-        }
+            &tmp[from..from + w]
+        });
         for p in dst {
             *p = opaque(*p);
         }
+    }
+}
+
+/// Fill `dst` with the sum of `rows(j) * kernel[j]`. Several pixels side by side, so the processor
+/// does not wait for one addition before it starts the next. Each pixel adds up in kernel order.
+#[inline(always)]
+fn weigh<'a>(dst: &mut [Px], kernel: &[v128], rows: impl Fn(usize) -> &'a [Px]) {
+    const N: usize = 12; // What fits in the registers of any processor, with room for the rest.
+    let (blocks, rest) = dst.as_chunks_mut::<N>();
+    let done = blocks.len() * N;
+    for (i, block) in blocks.iter_mut().enumerate() {
+        let mut sums = [f32x4_splat(0.0); N];
+        for (j, &k) in kernel.iter().enumerate() {
+            let near: &[Px; N] = rows(j)[i * N..][..N].try_into().unwrap();
+            for (sum, &p) in sums.iter_mut().zip(near) {
+                *sum = madd(p, k, *sum);
+            }
+        }
+        *block = sums;
+    }
+    for (i, out) in rest.iter_mut().enumerate() {
+        *out = kernel
+            .iter()
+            .enumerate()
+            .fold(f32x4_splat(0.0), |sum, (j, &k)| {
+                madd(rows(j)[done + i], k, sum)
+            });
     }
 }
 
