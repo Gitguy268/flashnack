@@ -10,7 +10,8 @@ import {
   VIBES, defaultAdjustments, BASE_KELVIN, lookConfigFor, isVibe,
 } from './config.js';
 import { FILM_LOOKS, FLASHBACK_LOOKS, POPULAR_LOOKS, SEARCH_CHIPS, filmLook, filmLutUrl, searchLooks } from './looks/catalog.js';
-import { filesFromDrop, classify, exportName, uniqueNames, download, stem } from './library.js';
+import { filesFromDrop, classify, exportName, uniqueNames, wiggleName, download, stem } from './library.js';
+import { createWiggle, defaultWiggle } from './wiggle/wiggle.js';
 
 const $ = (id) => document.getElementById(id);
 const app = $('app');
@@ -48,6 +49,8 @@ let nextId = 1;
 const curImg = { develop: null, baked: null, bakedKey: null, isJpeg: false, photoId: null };
 const fullCache = new Map(); // photo id -> develop {data, width, height}; at most 3
 let shown = null;            // texture on screen
+let shownIsWiggle = false;   // then `wiggle` owns and releases it
+let wiggle;                  // makes and plays wiggles
 
 // ---- slider definitions ---------------------------------------------------------
 const sign = (v, d = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`;
@@ -312,6 +315,7 @@ async function addFiles(files, opts = {}) {
     const p = {
       ...src, id: nextId++, adj: { ...defaultAdjustments(), ...(opts.adj || {}) }, include: true, status: 'loading',
       isV1: src.kind === 'v1', isJpeg: !!src.isJpeg, seed: (Math.random() * 2 ** 31) | 0,
+      wiggle: { ...defaultWiggle(), on: !!src.views },
       small: null, smallImg: { develop: null, baked: null, bakedKey: null, isJpeg: !!src.isJpeg },
     };
     S.photos.push(p);
@@ -385,6 +389,7 @@ async function select(i) {
   updateFrame(p);
   p.el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   syncPhotoSliders();
+  syncWiggle();
   S.view.fit = true;
   if (p.status === 'ready') { await showCurrent(); renderLookCards(); }
   else if (p.status === 'error') note(`Couldn't open ${p.name}: ${p.error}`);
@@ -427,11 +432,24 @@ async function renderMain() {
   const p = photo();
   if (!p || curImg.photoId !== p.id) return;
   const seq = ++renderSeq;
+  clearTimeout(fullTimer);
+  if (p.wiggle.on) {
+    try { await wiggle.show(p, look(), S.compare); } catch (e) {
+      console.error(e);
+      if (photo() !== p) return;
+      p.wiggle.on = false;
+      syncWiggle();
+      note('');
+      toast(`Wiggle did not work: ${e.message}`, 8000);
+      return renderMain();
+    }
+    return;
+  }
+  stopWiggle();
   const l = look(), opts = { isV1: p.isV1, seed: p.seed, plain: S.compare };
   // The CPU renderer is slow: show a quick half-size draft, then the full render once edits pause.
   if (engine.cpu) {
     opts.previewScale = 0.5;
-    clearTimeout(fullTimer);
     fullTimer = setTimeout(async () => {
       if (seq !== renderSeq) return;
       note('Rendering…');
@@ -448,11 +466,67 @@ function showFrame(out) {
   shown = out;
   present();
 }
+function showWiggleFrame(frame) {
+  if (shown && !shownIsWiggle) engine.release(shown);
+  shown = frame;
+  shownIsWiggle = true;
+  present();
+}
+function stopWiggle() {
+  if (shownIsWiggle) { shown = null; shownIsWiggle = false; }
+  wiggle.stop();
+}
+
+// ---- wiggle ------------------------------------------------------------------------
+const WIGGLE_SLIDERS = [
+  { key: 'strength', label: 'Depth', min: 0, max: 100, step: 1, fmt: (v) => `${v}%`, hint: 'How far the lenses are apart' },
+  { key: 'speed', label: 'Speed', min: 0.5, max: 3, step: 0.1, fmt: (v) => `${v.toFixed(1)}× a second` },
+];
+const syncWiggleSliders = buildSliders($('wiggle-sliders'), WIGGLE_SLIDERS, (d) => (photo()?.wiggle ?? defaultWiggle())[d.key],
+  (d, v) => { photo().wiggle[d.key] = v; if (d.key !== 'speed') requestRender(); },
+  (d) => { photo().wiggle[d.key] = defaultWiggle()[d.key]; requestRender(); });
+$('wiggle-format').value = store.get('wiggleFormat', 'mp4') === 'gif' ? 'gif' : 'mp4';
+
+let pickingFocus = false;
+function setPicking(on) {
+  pickingFocus = on;
+  $('wiggle-focus').setAttribute('aria-pressed', String(on));
+  canvas.classList.toggle('picking', on);
+  if (on) note('Click what should stay still');
+}
+function syncWiggle() {
+  const p = photo(), w = p?.wiggle;
+  $('wiggle').setAttribute('aria-pressed', String(!!w?.on));
+  $('wiggle-panel').hidden = !w?.on;
+  setPicking(false);
+  if (!w) return;
+  syncWiggleSliders();
+  // A slide has the depth the camera really moved through.
+  $('s-strength').closest('.slider').hidden = !!p.views;
+  for (const b of $('wiggle-motion').children) b.setAttribute('aria-checked', String(b.dataset.motion === w.motion));
+  $('wiggle-play').textContent = wiggle?.playing ?? true ? 'Pause' : 'Play';
+}
+function toggleWiggle() {
+  const p = photo();
+  if (!p || p.status !== 'ready') return;
+  p.wiggle.on = !p.wiggle.on;
+  S.view.fit = true;
+  note('');
+  syncWiggle();
+  requestRender();
+}
+function setupWiggle() {
+  $('wiggle').addEventListener('click', toggleWiggle);
+  $('wiggle-focus').addEventListener('click', () => { setPicking(!pickingFocus); if (!pickingFocus) note(''); });
+  $('wiggle-play').addEventListener('click', () => { wiggle.setPlaying(!wiggle.playing); syncWiggle(); });
+  $('wiggle-format').addEventListener('change', (e) => store.set('wiggleFormat', e.target.value));
+  for (const b of $('wiggle-motion').children) b.addEventListener('click', () => { photo().wiggle.motion = b.dataset.motion; syncWiggle(); requestRender(); });
+}
 
 const canvas = $('view');
 /** Size of the full-resolution render on screen (rotation applied). */
 function fullSize() {
-  if (!curImg.fullW) return [shown.w, shown.h];
+  if (!curImg.fullW || shownIsWiggle) return [shown.w, shown.h];
   return (photo()?.adj.rotation ?? 0) % 180 ? [curImg.fullH, curImg.fullW] : [curImg.fullW, curImg.fullH];
 }
 function present() {
@@ -567,21 +641,31 @@ async function exportRoll() {
     for (let i = 0; i < list.length; i++) {
       if (job.cancelled) break;
       const p = list[i];
+      let name = names[i];
       text.textContent = `Exporting ${i + 1} of ${list.length}: ${names[i]}`;
       fill.style.width = `${(i / list.length) * 100}%`;
-      const dev = await getFull(p);
-      img.isJpeg = p.isJpeg;
-      await engine.setImage(img, dev);
-      const out = await engine.draw(img, l, p.adj, { isV1: p.isV1, seed: p.seed });
-      const rgba = await engine.pixels(out);
-      const { w, h } = out;
-      engine.release(out);
-      const jpg = await engine.encodeJpeg(rgba, w, h, 95);
+      let bytes, type = 'image/jpeg';
+      if (p.wiggle.on) {
+        const wanted = $('wiggle-format').value, r = await wiggle.encode(p, l, wanted);
+        if (r.ext !== wanted) toast('This browser cannot write MP4, so the wiggle is a GIF.', 8000);
+        bytes = r.bytes;
+        type = r.ext === 'mp4' ? 'video/mp4' : 'image/gif';
+        name = wiggleName(name, r.ext);
+      } else {
+        const dev = await getFull(p);
+        img.isJpeg = p.isJpeg;
+        await engine.setImage(img, dev);
+        const out = await engine.draw(img, l, p.adj, { isV1: p.isV1, seed: p.seed });
+        const rgba = await engine.pixels(out);
+        const { w, h } = out;
+        engine.release(out);
+        bytes = await engine.encodeJpeg(rgba, w, h, 95);
+      }
       if (zip) {
-        const f = new ZipPassThrough(names[i]);
+        const f = new ZipPassThrough(name);
         zip.add(f);
-        f.push(jpg, true);
-      } else single = jpg;
+        f.push(bytes, true);
+      } else single = { blob: new Blob([bytes], { type }), name };
     }
     fill.style.width = '100%';
     if (job.cancelled) { toast('Export cancelled'); return; }
@@ -591,7 +675,7 @@ async function exportRoll() {
       download(new Blob(chunks, { type: 'application/zip' }), `flashnack-${vibeId.replace(/_/g, '-')}-${new Date().toISOString().slice(0, 10)}.zip`);
       toast(`Exported ${list.length} photos`);
     } else {
-      download(new Blob([single], { type: 'image/jpeg' }), names[0]);
+      download(single.blob, single.name);
       toast('Exported 1 photo');
     }
   } catch (e) {
@@ -599,6 +683,7 @@ async function exportRoll() {
     toast(`Export stopped: ${e.message}`, 8000);
   } finally {
     engine.dropImage(img);
+    note('');
     prog.hidden = true;
     S.exporting = null;
     updateCounts();
@@ -642,6 +727,14 @@ function setupViewer() {
   canvas.addEventListener('contextmenu', (e) => { if (S.zen) e.preventDefault(); });
   canvas.addEventListener('pointerdown', (e) => {
     if (!shown) return;
+    if (pickingFocus && shownIsWiggle) {
+      const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, v = S.view;
+      const x = (v.cx + ((e.clientX - r.left) * dpr - canvas.width / 2) * v.scale) / shown.w, y = (v.cy + ((e.clientY - r.top) * dpr - canvas.height / 2) * v.scale) / shown.h;
+      setPicking(false);
+      note('');
+      if (x >= 0 && y >= 0 && x <= 1 && y <= 1) { photo().wiggle.focus = wiggle.toPhoto({ x, y }); requestRender(); }
+      return;
+    }
     canvas.setPointerCapture(e.pointerId);
     const p = photo();
     drag = { x: e.clientX, y: e.clientY, cx: S.view.cx, cy: S.view.cy, button: e.button, adj: p ? { ...p.adj } : null };
@@ -692,6 +785,7 @@ function rotate(deg) {
   const p = photo();
   if (!p || p.status !== 'ready') return;
   p.adj.rotation = (((p.adj.rotation + deg) % 360) + 360) % 360;
+  p.wiggle.focus = null; // it was a point on the unturned photo
   S.view.fit = true;
   onPhotoChanged(p);
 }
@@ -734,6 +828,7 @@ function setupKeys() {
     else if (e.key === 'ArrowUp' && S.zen) { rotate(-90); e.preventDefault(); }
     else if (e.key === 'ArrowDown' && S.zen) { rotate(90); e.preventDefault(); }
     else if (e.key.toLowerCase() === 'r') rotate(90);
+    else if (e.key.toLowerCase() === 'w') toggleWiggle();
     else if (e.key.toLowerCase() === 'z' && S.photos.length) setZen(!S.zen);
     else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { S.compareOn?.(); e.preventDefault(); }
   });
@@ -900,6 +995,7 @@ async function start() {
   setupViewer();
   setupCamera3D();
   setupShoot();
+  setupWiggle();
   updateCounts();
   try {
     engine = await Engine.create({ cpu: new URLSearchParams(location.search).has('cpu') });
@@ -910,9 +1006,10 @@ async function start() {
     return;
   }
   engine.attach(canvas);
+  wiggle = createWiggle({ engine, getFull, onFrame: showWiggleFrame, onStatus: note });
   if (engine.gpu) engine.gpu.device.lost.then(() => toast('The graphics card stopped responding. Reload the page to continue.', 15000));
   else note('No WebGPU in this browser: rendering on the CPU, which is slower.');
-  window.flashnack = { S, engine, addFiles, select, setVibe, exportRoll, searchLooks };
+  window.flashnack = { S, engine, wiggle, addFiles, select, setVibe, exportRoll, searchLooks };
   // Offline: keep the app and the popular looks once the page has loaded.
   if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('[flashnack] no offline support:', e));

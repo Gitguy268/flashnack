@@ -136,6 +136,11 @@ button { font: inherit; color: inherit; }
 }
 .tool:hover { background: var(--bg); }
 .tool[aria-pressed='true'] { border-color: var(--accent); }
+.tool[aria-checked='true'] { border-color: var(--accent); }
+#view.picking { cursor: crosshair; }
+.wiggle-motion { display: flex; gap: 4px; margin-bottom: 10px; }
+.wiggle-format { margin-left: auto; font-size: 13px; color: var(--dim); }
+.wiggle-format select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 2px 4px; }
 .zoom { font-size: 13px; color: var(--dim); padding: 0 8px 0 6px; font-variant-numeric: tabular-nums; }
 .viewer-note {
   position: absolute; right: 12px; bottom: 12px; margin: 0;
@@ -177,6 +182,7 @@ button { font: inherit; color: inherit; }
 
 .sliders { display: grid; gap: 12px; }
 .slider { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: baseline; }
+.slider[hidden] { display: none; }
 .slider label { font-size: 14px; }
 .slider output { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .slider input { grid-column: 1 / -1; width: 100%; margin: 4px 0 0; accent-color: var(--accent); }

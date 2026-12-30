@@ -8,6 +8,7 @@
 const CACHE = '__CACHE__';
 const PRECACHE = __PRECACHE__;
 const LOOKS_CACHE = 'flashnack-looks-v1';
+const WIGGLE_CACHE = 'flashnack-wiggle-v1'; // the depth model and the runtime that runs it
 
 async function precache() {
   const c = await caches.open(CACHE);
@@ -21,7 +22,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith('flashnack-') && k !== CACHE && k !== LOOKS_CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith('flashnack-') && k !== CACHE && k !== LOOKS_CACHE && k !== WIGGLE_CACHE) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -54,6 +55,10 @@ self.addEventListener('fetch', (e) => {
     const res = await fetch(req);
     // Film looks that are not bundled: keep them once used.
     if (res.ok && /\/luts\/look\/[^/]+\.png$/.test(url.pathname)) (await caches.open(LOOKS_CACHE)).put(req, res.clone());
+    if (res.ok && (/\/wiggle\/[^/]+\.onnx$/.test(url.pathname) || /\/ort-wasm[^/]*\.wasm$/.test(url.pathname))) {
+      const c = await caches.open(WIGGLE_CACHE), copy = res.clone();
+      e.waitUntil(c.put(req, copy));
+    }
     return res;
   })());
 });

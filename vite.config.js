@@ -4,7 +4,8 @@ import { join, relative, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 
 // Writes dist/sw.js from src/sw-template.js with the list of files to keep
-// offline: everything built except the film looks that are not popular.
+// offline: everything built except the film looks that are not popular and the
+// files only Wiggle needs (sw-template.js keeps those once they are used).
 function serviceWorker() {
   let outDir;
   const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
@@ -18,6 +19,7 @@ function serviceWorker() {
       const files = walk(outDir).map((f) => relative(outDir, f).split('\\').join('/'))
         .filter((f) => f !== 'sw.js' && !/(^|\/)\.|\.map$/.test(f) && !/^(robots\.txt|sitemap\.xml|llms\.txt)$/.test(f))
         .filter((f) => !f.startsWith('luts/look/') || popular.has(f))
+        .filter((f) => !f.startsWith('wiggle/') && !/ort-wasm[^/]*\.wasm$/.test(f))
         .sort();
       const hash = createHash('sha256');
       for (const f of files) hash.update(f).update(readFileSync(join(outDir, f)));

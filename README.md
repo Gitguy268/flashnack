@@ -4,7 +4,7 @@
 
 Develop your Flashback ONE35 photos in the browser. Drop a roll, pick a film look, export.
 
-[Try it](https://gitguy268.github.io/flashnack/) · [Film looks](#film-looks) · [Camera mode](#camera-mode) · [How it works](#how-it-works) · [Run it locally](#run-it-locally-step-by-step) · [Controls](#controls) · [Contributing](CONTRIBUTING.md)
+[Try it](https://gitguy268.github.io/flashnack/) · [Film looks](#film-looks) · [Wiggle](#wiggle) · [Camera mode](#camera-mode) · [How it works](#how-it-works) · [Run it locally](#run-it-locally-step-by-step) · [Controls](#controls) · [Contributing](CONTRIBUTING.md)
 
 ![GPL-3.0 licence](https://img.shields.io/badge/licence-GPL--3.0-blue)
 ![Runs in the browser](https://img.shields.io/badge/runs%20in-the%20browser-teal)
@@ -16,7 +16,7 @@ Develop your Flashback ONE35 photos in the browser. Drop a roll, pick a film loo
 
 </div>
 
-Flashnack is a web version of [LoFi Logic](https://github.com/lofilogic/flashback-raw-editor), the desktop RAW editor for the [Flashback](https://joinflashback.co) ONE35 camera. It uses the same colour pipeline, the same five film looks and the same effects (halation, bloom, grain, softness, vignette), ported to WebGPU so it runs in a browser tab. On top of that it has the six looks of the Flashback app, 353 more film and era looks you can search, a camera mode that shoots through a look, and a 3D ONE35 V2 to turn around. There's nothing to install and no account. Your photos are never uploaded: everything happens on your device.
+Flashnack is a web version of [LoFi Logic](https://github.com/lofilogic/flashback-raw-editor), the desktop RAW editor for the [Flashback](https://joinflashback.co) ONE35 camera. It uses the same colour pipeline, the same five film looks and the same effects (halation, bloom, grain, softness, vignette), ported to WebGPU so it runs in a browser tab. On top of that it has the six looks of the Flashback app, 353 more film and era looks you can search, wiggles (3D photos that rock back and forth), a camera mode that shoots through a look, and a 3D ONE35 V2 to turn around. There's nothing to install and no account. Your photos are never uploaded: everything happens on your device.
 
 ![The snowy field going through the five looks: Disposable, Point & Shoot, Rangefinder, Monochrome and Flashback Classic](docs/images/looks.webp)
 
@@ -58,6 +58,25 @@ The free decade packs we found don't allow sharing them, which is why the 60s to
 ![Searching for 80s: 38 looks, with 80s Mall Flash applied](docs/images/search.webp)
 </details>
 
+## Wiggle
+
+![The viaduct as a wiggle: the tree in front and the arches slide past each other](docs/images/wiggle.gif)
+
+A four-lens 3D camera takes four photos at once, from slightly different places. Played back and forth they give a wigglegram. **Wiggle** (or `W`) makes one from any single photo on the roll:
+
+- **4 lenses** steps through four views like the real cameras; **Smooth** glides through eight.
+- **Depth** sets how far the lenses are apart, **Speed** how often it goes back and forth.
+- **Pick focus**, then click the part of the photo that should stay still.
+- **Export as** MP4 or GIF. Wiggles go in the same zip as the other photos. If the browser can't write MP4, you get a GIF.
+
+The look, the sliders and the film effects keep working, and every view gets its own grain.
+
+The first wiggle downloads a depth model and its runtime (42 MB together); after that it works offline. On an M4 MacBook Air the first wiggle of a photo takes about 9 seconds, and changing it is much quicker. The photo stays on your device.
+
+One photo can't show what was behind the subject, so those strips are painted from the background beside them. Large Depth values, blurry edges and glass show it most. For real depth, use **3D** in [camera mode](#camera-mode).
+
+![The Wiggle panel with Depth, Speed, Pick focus and the export format](docs/images/wiggle-ui.webp)
+
 ## Camera mode
 
 <img src="docs/images/camera-mode.webp" alt="Camera mode: a black and yellow camera body with the live viewfinder in Flashback Gold, the look dial, the shutter, the exposure wheel and the winder" width="300" align="right">
@@ -70,6 +89,7 @@ The free decade packs we found don't allow sharing them, which is why the 60s to
 - **Frame counter:** counts down from 27.
 - **Flash switch:** turns on the phone's torch where the browser allows it, or a white screen flash with the front camera.
 - **Exposure wheel:** from −2 to +2.
+- **3D** (or `D`): press the shutter, then slide the camera about a hand's width sideways. The frames become one wiggle with real depth. People have to hold still for that second and a half.
 - **Flip:** switches between the front and back camera.
 - **No screen:** hides the viewfinder, like the real thing.
 
@@ -148,13 +168,14 @@ Opening `index.html` straight from the folder doesn't work, because browsers blo
 | `←` / `→` | Previous / next photo |
 | Hold `Space`, or hold **Hold to compare** | See the photo without the look |
 | `R` | Rotate 90° |
+| `W` | Wiggle on / off |
 | Scroll, double-click | Zoom, fit / 100% |
 | Drag (when zoomed) | Pan |
 | `Cmd`/`Ctrl` + `C`, then `V` | Copy this photo's settings, paste on another |
 | Double-click a slider | Reset it |
 | `Z` | Full screen ("zen mode") |
 
-In camera mode: `Space` takes a photo, `W` winds on, `F` switches the flash, `←` `→` turn the look dial and `Esc` develops the roll.
+In camera mode: `Space` takes a photo, `W` winds on, `F` switches the flash, `D` switches 3D, `←` `→` turn the look dial and `Esc` develops the roll.
 
 In full screen, drag up or down for exposure, left or right for warmth and right-drag for tint. The arrow keys move between photos (`↑`/`↓` rotate), and `Esc` leaves.
 
@@ -181,6 +202,25 @@ ACEScg  ->  exposure · white balance · tint · push/pull
 ```
 
 The decode runs in a Web Worker. The render runs in WebGPU compute shaders, ported unchanged from LoFi Logic's WGSL. In browsers without WebGPU the same stages run on the CPU, in a second worker: JavaScript, with the slowest loops (chroma noise reduction, blurs and colour fringing) in Rust, compiled to WebAssembly. On an M4 MacBook Air a full Disposable render takes a bit under 2 s that way, against 8 s in JavaScript alone. That is still slower than the GPU, so the preview shows a half-size draft while you drag and the full render once you stop.
+
+<details>
+<summary><b>How a wiggle is made, and how close it gets</b></summary>
+
+1. [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) estimates the depth, in a Web Worker through onnxruntime-web.
+2. Each pixel at a depth edge joins the side whose colour it matches, so the edges follow the photo.
+3. The strip behind each edge is painted with the background's own colour and grain, taken only from the depth it belongs to. This is ordinary code, not a second AI model.
+4. Every lens position slides the photo and the painted strips by their depth. This happens on the linear image, before the look.
+
+It was checked on 29 rendered scenes with six real camera positions, by predicting a neighbouring camera's picture from one photo. The scenes come from 12 places that were not used while building it. The model's depth scale was fitted to the true one first, so this scores shape and painting, not distance. LPIPS is a perceptual error (lower is better); PSNR is per-pixel accuracy in dB (higher is better).
+
+| Method | LPIPS, whole picture | LPIPS, uncovered parts | PSNR, whole picture | PSNR, uncovered parts |
+|---|---|---|---|---|
+| Plain depth warp | 0.112 | 0.271 | 23.9 | 14.1 |
+| Flashnack | 0.086 | 0.197 | 26.3 | 18.3 |
+| Flashnack's views, painted by LaMa instead | 0.084 | 0.191 | 26.2 | 17.9 |
+
+LaMa is a 208 MB AI model. It scores slightly better on LPIPS and slightly worse on PSNR, which is not worth the download.
+</details>
 
 <details>
 <summary><b>Checked against the desktop app</b></summary>
@@ -213,6 +253,6 @@ Settings you change in **Fine-tune the look** and the look you picked are rememb
 
 ## Licence and credits
 
-Flashnack is [GPL-3.0](LICENSE), the same licence as LoFi Logic, which it is ported from. The colour pipeline, shaders, LUTs, grain textures and look settings come from [lofilogic/flashback-raw-editor](https://github.com/lofilogic/flashback-raw-editor), and each ported file names its source. The film looks have their own sources and licences (see [Where the 359 looks come from](#film-looks)); the six Flashback app looks are Flashback's and not covered by the GPL. [NOTICE](NOTICE) lists everything, with the bundled libraries: fflate (MIT), @jsquash/jpeg with MozJPEG (Apache-2.0), libraw-wasm with LibRaw (ISC, LGPL-2.1/CDDL), three.js, three-gpu-pathtracer and three-mesh-bvh (MIT), a Poly Haven studio HDRI (CC0) and the Archivo font (OFL-1.1).
+Flashnack is [GPL-3.0](LICENSE), the same licence as LoFi Logic, which it is ported from. The colour pipeline, shaders, LUTs, grain textures and look settings come from [lofilogic/flashback-raw-editor](https://github.com/lofilogic/flashback-raw-editor), and each ported file names its source. The film looks have their own sources and licences (see [Where the 359 looks come from](#film-looks)); the six Flashback app looks are Flashback's and not covered by the GPL. The depth model is Depth Anything V2 Small (Apache-2.0). [NOTICE](NOTICE) lists everything, with the bundled libraries: fflate (MIT), onnxruntime-web (MIT), mediabunny (MPL-2.0), gifenc (MIT), @jsquash/jpeg with MozJPEG (Apache-2.0), libraw-wasm with LibRaw (ISC, LGPL-2.1/CDDL), three.js, three-gpu-pathtracer and three-mesh-bvh (MIT), a Poly Haven studio HDRI (CC0) and the Archivo font (OFL-1.1).
 
 Flashnack is an independent project. It is not made by or affiliated with LoFi Logic or Flashback.

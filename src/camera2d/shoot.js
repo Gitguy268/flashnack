@@ -10,8 +10,10 @@ import './shoot.css';
 import { COLOURWAYS } from '../camera3d/colourways.js';
 import { sounds } from '../camera3d/sounds.js';
 import { createPreview, lut3dFromPng } from './preview.js';
+import { grey, pickFrames } from '../wiggle/align.js';
 
 const ROLL = 27;
+const SLIDE = { ms: 1400, frames: 18, edge: 1600, keep: 8 }; // a 3D photo: frames taken while the camera slides
 const html = String.raw;
 
 /**
@@ -23,7 +25,7 @@ export function openShoot(opts) {
   const cw = COLOURWAYS.find((c) => c.id === opts.colourway) || COLOURWAYS[0];
   const looks = opts.looks;
   let lookIdx = Math.max(0, looks.findIndex((l) => l.id === opts.lookId));
-  const state = { left: ROLL, wound: true, flash: false, ev: 0, facing: 'environment', blind: false, shots: [], busy: false };
+  const state = { left: ROLL, wound: true, flash: false, ev: 0, facing: 'environment', blind: false, shots: [], busy: false, threeD: false };
 
   root.hidden = false;
   root.style.setProperty('--body', cw.body);
@@ -38,6 +40,7 @@ export function openShoot(opts) {
           <span class="sh-slot"><span class="sh-knob"></span></span><span class="sh-label">Flash</span>
         </button>
         <div class="sh-lcd" aria-live="polite" title="Frames left"><span class="sh-lcd-ghost">88</span><span class="sh-lcd-num">27</span></div>
+        <button type="button" class="sh-pill sh-3d" aria-pressed="false" title="3D photo: press the shutter, then slide sideways (D)">3D</button>
         <button type="button" class="sh-pill sh-flip" title="Switch camera">Flip</button>
         <button type="button" class="sh-pill sh-done" title="Develop the roll and edit it (Esc)">Develop</button>
       </div>
@@ -150,6 +153,15 @@ export function openShoot(opts) {
   }
   flashBtn.addEventListener('click', toggleFlash);
 
+  function toggle3D() {
+    if (state.busy) return;
+    state.threeD = !state.threeD;
+    $('.sh-3d').setAttribute('aria-pressed', String(state.threeD));
+    sounds.tick();
+    say(state.threeD ? '3D: press the shutter, then slide about a hand’s width sideways.' : '');
+  }
+  $('.sh-3d').addEventListener('click', toggle3D);
+
   $('.sh-flip').addEventListener('click', () => { state.facing = state.facing === 'user' ? 'environment' : 'user'; startStream(); });
   $('.sh-blind input').addEventListener('change', (e) => { state.blind = e.target.checked; root.classList.toggle('sh-is-blind', state.blind); });
 
@@ -177,6 +189,31 @@ export function openShoot(opts) {
     g.drawImage(video, 0, 0);
     return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.95));
   }
+  /** Frames while the camera slides sideways, evenly spaced: [Blob]. Throws a sentence for the user. */
+  async function slide() {
+    const k = Math.min(1, SLIDE.edge / Math.max(video.videoWidth, video.videoHeight)), w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
+    const taken = [], shutter = $('.sh-shutter');
+    say('Slide sideways, slowly…');
+    const start = performance.now();
+    for (let i = 0; i < SLIDE.frames && !closed; i++) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      if (state.facing === 'user') { g.translate(w, 0); g.scale(-1, 1); }
+      g.drawImage(video, 0, 0, w, h);
+      taken.push(c);
+      shutter.style.setProperty('--slide', `${((i + 1) / SLIDE.frames) * 100}%`);
+      await new Promise((r) => setTimeout(r, start + ((i + 1) * SLIDE.ms) / SLIDE.frames - performance.now()));
+    }
+    shutter.style.removeProperty('--slide');
+    if (closed) return null;
+    say('Checking the frames…');
+    await new Promise((r) => setTimeout(r, 20)); // let the message show
+    const greys = taken.map((c) => grey(c.getContext('2d').getImageData(0, 0, w, h).data, w, h, 320));
+    const { picks, problem } = pickFrames(greys, SLIDE.keep);
+    if (problem) throw new Error(problem);
+    return Promise.all(picks.map((i) => new Promise((r) => taken[i].toBlob(r, 'image/jpeg', 0.95))));
+  }
   async function shoot() {
     if (state.busy) return;
     if (!stream) { say('No camera yet.'); return; }
@@ -193,21 +230,28 @@ export function openShoot(opts) {
         if (lit) await new Promise((r) => setTimeout(r, 250));
       }
       sounds.shutter();
-      const blob = await grab();
-      if (lit) torch(false);
-      white.classList.remove('on');
+      let blobs;
+      try { blobs = state.threeD ? await slide() : [await grab()]; } finally {
+        if (lit) torch(false);
+        white.classList.remove('on');
+      }
+      if (!blobs) return;
       // A short blink, like the shutter closing.
       root.classList.add('sh-blink');
       setTimeout(() => root.classList.remove('sh-blink'), 120);
       const n = state.shots.length + 1;
       const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '_').slice(0, 15);
-      state.shots.push(new File([blob], `FLASHNACK_${stamp}_${String(n).padStart(2, '0')}.jpg`, { type: 'image/jpeg' }));
+      const files = blobs.map((b) => new File([b], `FLASHNACK_${stamp}_${String(n).padStart(2, '0')}.jpg`, { type: 'image/jpeg' }));
+      // A 3D photo is one photo in the roll: its middle frame, which carries all of them.
+      const main = files[files.length >> 1];
+      if (files.length > 1) main.views = files;
+      state.shots.push(main);
       state.left -= 1;
       state.wound = false;
       showCount();
       say(state.left ? '' : 'Last frame. Press Develop to see the roll.');
     } catch (e) {
-      say(`Could not take the photo: ${e.message}`);
+      say(state.threeD ? e.message : `Could not take the photo: ${e.message}`);
     } finally {
       state.busy = false;
       $('.sh-shutter').classList.remove('down');
@@ -222,6 +266,7 @@ export function openShoot(opts) {
     if (k === ' ' || k === 'enter') { if (e.target.closest?.('button, [role=button], [role=slider]') && k === 'enter') return; shoot(); }
     else if (k === 'w') wind(6);
     else if (k === 'f') toggleFlash();
+    else if (k === 'd') toggle3D();
     else if (k === 'escape') close();
     else if (k === 'arrowright' && e.target === document.body) setLook(lookIdx + 1);
     else if (k === 'arrowleft' && e.target === document.body) setLook(lookIdx - 1);

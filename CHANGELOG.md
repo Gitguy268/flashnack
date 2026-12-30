@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0 (2026-12-30)
+
+- **Wiggle:** turn any photo into a wigglegram, the loop that four-lens 3D cameras make. A depth model (Depth Anything V2 Small, 27 MB, downloaded on first use) runs in the browser; Flashnack then builds the four views, paints in what was hidden behind the edges, and develops each view on its own with the look and its own grain. With Depth, Speed, 4 lenses or Smooth, and a point that stays still. Exports as MP4 or GIF, also inside a roll's zip. Works offline after the first use.
+- **3D photos in camera mode:** switch on 3D, press the shutter and slide sideways. Flashnack picks evenly spaced frames, takes out the shake and lines them up on the subject.
 - **Faster without WebGPU:** the slowest loops of the CPU renderer (chroma noise reduction, blurs, colour fringing) now run in Rust, compiled to WebAssembly. A full render on an M4 goes from about 8 s to 2 s, with the same picture. Browsers that cannot load it keep using JavaScript.
 - **Faster halation and blurs:** a full Disposable render without WebGPU takes about 10% less time again, with exactly the same picture.
 

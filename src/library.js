@@ -52,7 +52,7 @@ export async function classify(files) {
     if (e === 'json' || e === 'raw' || e === '') { byStem.set(e === '' ? name : `${stem(name)}.${e}`, f); continue; }
     if (e === 'dng') photos.push({ file: f, name, kind: 'dng' });
     else if (RAW_EXT.has(e)) photos.push({ file: f, name, kind: 'raw' });
-    else if (IMG_EXT.has(e)) photos.push({ file: f, name, kind: 'image', isJpeg: e === 'jpg' || e === 'jpeg' });
+    else if (IMG_EXT.has(e)) photos.push({ file: f, name, kind: 'image', isJpeg: e === 'jpg' || e === 'jpeg', ...(f.views && { views: f.views }) });
     else if (e === 'tif' || e === 'tiff') skipped.push({ name, reason: 'TIFF files are not supported; open the original DNG' });
     else skipped.push({ name, reason: 'Not a photo Flashnack can open' });
   }
@@ -97,6 +97,9 @@ export async function exportBasename(photo) {
 export async function exportName(photo, vibeId) {
   return `${await exportBasename(photo)}_${lookExportSuffix(vibeId) || 'edit'}.jpg`;
 }
+
+/** Name of a wiggle: the photo's name with another ending. */
+export const wiggleName = (name, extension) => name.replace(/\.jpg$/, `_wiggle.${extension}`);
 
 /** Make names unique within one export ("a.jpg", "a-2.jpg"). */
 export function uniqueNames(names) {

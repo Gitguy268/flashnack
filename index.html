@@ -69,6 +69,7 @@
 
         <div class="viewer-tools" id="tools">
           <button type="button" class="tool" id="rotate" title="Rotate (R)">Rotate</button>
+          <button type="button" class="tool" id="wiggle" aria-pressed="false" title="Make it rock in 3D, like a photo from a four-lens camera (W)">Wiggle</button>
           <button type="button" class="tool" id="compare" title="Hold to see the photo without the look (hold Space)">Hold to compare</button>
           <button type="button" class="tool" id="zen" title="Full screen, edit by dragging (Z)">Full screen</button>
           <span class="zoom" id="zoom"></span>
@@ -78,6 +79,20 @@
       </section>
 
       <aside class="controls" id="controls" aria-label="Edit">
+        <section class="panel" id="wiggle-panel" hidden>
+          <h2 class="panel-title">Wiggle</h2>
+          <div class="wiggle-motion" id="wiggle-motion" role="radiogroup" aria-label="Motion">
+            <button type="button" class="tool" role="radio" data-motion="lenses">4 lenses</button>
+            <button type="button" class="tool" role="radio" data-motion="smooth">Smooth</button>
+          </div>
+          <div class="sliders" id="wiggle-sliders"></div>
+          <div class="panel-actions">
+            <button type="button" class="link" id="wiggle-focus" aria-pressed="false" title="Click the part of the photo that should stay still">Pick focus</button>
+            <button type="button" class="link" id="wiggle-play">Pause</button>
+            <label class="wiggle-format">Export as <select id="wiggle-format"><option value="mp4">MP4</option><option value="gif">GIF</option></select></label>
+          </div>
+        </section>
+
         <section class="panel">
           <h2 class="panel-title">Look <span class="look-current" id="look-current"></span></h2>
           <div class="looks" id="looks" role="radiogroup" aria-label="Look"></div>

@@ -65,6 +65,7 @@
   background: linear-gradient(180deg, #ececea, #c9c9c4); color: #1c1c1e; font-weight: 650; font-size: 13px;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 #fff;
 }
+.sh-3d[aria-pressed='true'] { outline: 2px solid var(--band); outline-offset: 2px; }
 .sh-pill:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
 .sh-done { background: linear-gradient(180deg, color-mix(in srgb, var(--band) 80%, white), var(--band)); }
 
@@ -133,6 +134,8 @@
   transition: transform 0.06s, box-shadow 0.06s;
 }
 .sh-shutter.down span, .sh-shutter:active span { transform: translateY(4px); box-shadow: 0 1px 0 #7d7d78, 0 2px 4px rgba(0, 0, 0, 0.5); }
+/* Fills up while a 3D photo is taken. */
+.sh-shutter[style*='--slide'] { background: conic-gradient(var(--band) var(--slide), transparent 0); }
 .sh-need-wind .sh-shutter span { filter: saturate(0.4) brightness(0.85); }
 .sh-blind { justify-self: center; font-size: 12.5px; color: var(--ink-dim); display: flex; gap: 6px; align-items: center; cursor: pointer; }
 @media (max-height: 640px) { .sh-wheel { height: 60px; } .sh-shutter { width: 74px; height: 74px; } .sh-body { gap: 10px; } }

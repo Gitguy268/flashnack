@@ -46,7 +46,23 @@ Flashnack is not affiliated with LoFi Logic or with Flashback (joinflashback.co)
 "Flashback" and "ONE35" are names of Flashback's camera products, used here only
 to say which files Flashnack opens.
 
+Wiggle (Flashnack 0.4.0):
+  - public/wiggle/depth-anything-v2-small-int8.onnx: Depth Anything V2 Small by
+    Lihe Yang et al., Apache-2.0 (https://github.com/DepthAnything/Depth-Anything-V2),
+    copied unchanged from the 8-bit ONNX export at
+    https://huggingface.co/onnx-community/depth-anything-v2-small
+    (revision 4472b7362082ad9968fee890ca0f1e5aca36b93d). The licence is in
+    public/wiggle/LICENSE-Apache-2.0.txt.
+  - Making the views and painting the hidden parts is Flashnack's own code
+    (src/wiggle). It was scored on frames from "Stereo Dataset"
+    (https://huggingface.co/datasets/stereo-dataset/stereo-dataset, CC BY 4.0);
+    none of that data is included.
+
 Third-party software bundled in the built app:
+  - onnxruntime-web 1.31.1 by Microsoft, MIT licence (runs the depth model)
+  - mediabunny 1.66.8 by Vanilagy and contributors, Mozilla Public License 2.0
+    (writes MP4 files; unmodified, source at https://github.com/Vanilagy/mediabunny)
+  - gifenc 1.0.3 by Matt DesLauriers, MIT licence (writes GIF files)
   - fflate 0.8.2 by Arjun Barrett, MIT licence
   - @jsquash/jpeg 1.6.0 by Jamie Sinclair, Apache-2.0; contains MozJPEG
     (IJG licence, Modified BSD and zlib licences)
