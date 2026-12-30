@@ -53,6 +53,11 @@ Wiggle (Flashnack 0.4.0):
     https://huggingface.co/onnx-community/depth-anything-v2-small
     (revision 4472b7362082ad9968fee890ca0f1e5aca36b93d). The licence is in
     public/wiggle/LICENSE-Apache-2.0.txt.
+  - public/wiggle/fill.onnx: Flashnack's own network, GPL-3.0-only like the rest.
+    Trained from scratch on 756 public domain photos listed in PD12M by Spawning
+    (https://huggingface.co/datasets/Spawning/PD12M, CDLA-Permissive-2.0), with
+    the LPIPS VGG network (BSD-2-Clause) as training loss. None of the photos
+    are included.
   - Making the views and painting the hidden parts is Flashnack's own code
     (src/wiggle). It was scored on frames from "Stereo Dataset"
     (https://huggingface.co/datasets/stereo-dataset/stereo-dataset, CC BY 4.0);

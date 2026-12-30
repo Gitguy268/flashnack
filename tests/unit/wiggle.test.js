@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SHIFT, crop, cropBox, paintPlate, quarterTurns, refineDepth, renderView, splitLayers } from '../../src/wiggle/scene.js';
+import { MAX_SHIFT, addFill, crop, cropBox, fillBoxes, fillInput, paintPlate, quarterTurns, refineDepth, renderView, splitLayers } from '../../src/wiggle/scene.js';
 import { alignTo, applyAlign, grey, pickFrames } from '../../src/wiggle/align.js';
 import { holdFor, motionPlan } from '../../src/wiggle/wiggle.js';
 import { uniqueNames, wiggleName } from '../../src/library.js';
@@ -41,6 +41,19 @@ describe('views from one photo', () => {
         expect(v.data[(y * W + x) * 4]).toBeCloseTo(0.2, 2);
       }
       expect(v.data.filter((_, i) => i % 4 === 3).every((a) => a === 1)).toBe(true);
+    }
+  });
+  it('adds the network’s change to the hidden strips only, at any exposure', () => {
+    for (const gain of [1, 2]) {
+      const same = Float32Array.from(plate), black = Float32Array.from(plate), boxes = fillBoxes(layers);
+      for (const box of boxes) {
+        expect(box.w % 8 + box.h % 8).toBe(0);
+        const x = fillInput(plate, layers, gain, box);
+        addFill(same, layers, gain, box, x, x);
+        addFill(black, layers, gain, box, x, new Float32Array(x.length));
+      }
+      expect(same).toEqual(plate);
+      for (let i = 0; i < W * H; i++) expect(black[i * 4]).toBeCloseTo(layers.label[i] === 1 ? 0 : plate[i * 4], 5);
     }
   });
   it('puts soft depth edges on the photo’s own edges', () => {

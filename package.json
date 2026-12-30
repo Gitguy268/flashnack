@@ -1,6 +1,6 @@
 {
   "name": "flashnack",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Develop Flashback ONE35 RAW photos in your browser with film looks. A web port of LoFi Logic.",
   "license": "GPL-3.0-only",

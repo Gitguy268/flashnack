@@ -152,6 +152,46 @@ export function paintPlate(rgba, { w, h, depth, plateDepth, label, mirror, ancho
   return out;
 }
 
+const encode = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+const decode = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+/**
+ * The parts of the picture the fill network has to see: one box around the band in every
+ * TILE x TILE square, with MARGIN px around it. The network needs the photo's full size:
+ * on a half-size picture nearly all of its gain is lost.
+ */
+const TILE = 512, MARGIN = 48;
+export function fillBoxes({ w, h, label }) {
+  const boxes = [];
+  for (let ty = 0; ty < h; ty += TILE) for (let tx = 0; tx < w; tx += TILE) {
+    let x0 = w, x1 = -1, y0 = h, y1 = -1;
+    for (let y = ty; y < Math.min(h, ty + TILE); y++) for (let x = tx; x < Math.min(w, tx + TILE); x++) if (label[y * w + x] === 1) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    // core: what this box may change. The network halves the size three times, so its sides are multiples of 8.
+    if (x1 >= 0) boxes.push({ core: [x0, y0, x1, y1], left: x0 - MARGIN, top: y0 - MARGIN, w: Math.ceil((x1 - x0 + 1 + 2 * MARGIN) / 8) * 8, h: Math.ceil((y1 - y0 + 1 + 2 * MARGIN) / 8) * 8 });
+  }
+  return boxes;
+}
+
+/** What the network sees of a box: the plate as sRGB, which pixels are band, which it must not trust, and the plate's depth. gain evens out the exposure. */
+export function fillInput(plate, { w, h, label, plateDepth }, gain, box) {
+  const n = box.w * box.h, x = new Float32Array(6 * n);
+  for (let j = 0; j < box.h; j++) for (let i = 0; i < box.w; i++) {
+    const p = clamp(box.top + j, 0, h - 1) * w + clamp(box.left + i, 0, w - 1), o = j * box.w + i;
+    for (let c = 0; c < 3; c++) x[c * n + o] = encode(clamp(plate[p * 4 + c] * gain, 0, 1));
+    x[3 * n + o] = +(label[p] === 1); x[4 * n + o] = +(label[p] >= 2); x[5 * n + o] = clamp(plateDepth[p], 0, 1);
+  }
+  return x;
+}
+
+/** Add what the network changed in a box (output y for input x) to the band of `plate`, in place. */
+export function addFill(plate, { w, label }, gain, box, x, y) {
+  const n = box.w * box.h, [x0, y0, x1, y1] = box.core;
+  for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+    const p = j * w + i, o = (j - box.top) * box.w + i - box.left;
+    if (label[p] === 1) for (let c = 0; c < 3; c++) plate[p * 4 + c] = Math.max(0, plate[p * 4 + c] + (decode(clamp(y[c * n + o], 0, 1)) - decode(x[c * n + o])) / gain);
+  }
+}
+
 /** Sample a row at a fractional x (Catmull-Rom, kept within its neighbours so lights do not ring). */
 function sample(img, row, x, w, out) {
   const i = Math.floor(x), t = x - i;

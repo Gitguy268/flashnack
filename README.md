@@ -71,7 +71,7 @@ A four-lens 3D camera takes four photos at once, from slightly different places.
 
 The look, the sliders and the film effects keep working, and every view gets its own grain.
 
-The first wiggle downloads a depth model and its runtime (42 MB together); after that it works offline. On an M4 MacBook Air the first wiggle of a photo takes about 9 seconds, and changing it is much quicker. The photo stays on your device.
+The first wiggle downloads a depth model and its runtime (42 MB together); after that it works offline. The first export adds another 3 MB. On an M4 MacBook Air the first wiggle of a photo takes about 9 seconds, and changing it is much quicker. An export takes 3 to 12 seconds. The photo stays on your device.
 
 One photo can't show what was behind the subject, so those strips are painted from the background beside them. Large Depth values, blurry edges and glass show it most. For real depth, use **3D** in [camera mode](#camera-mode).
 
@@ -208,7 +208,7 @@ The decode runs in a Web Worker. The render runs in WebGPU compute shaders, port
 
 1. [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) estimates the depth, in a Web Worker through onnxruntime-web.
 2. Each pixel at a depth edge joins the side whose colour it matches, so the edges follow the photo.
-3. The strip behind each edge is painted with the background's own colour and grain, taken only from the depth it belongs to. This is ordinary code, not a second AI model.
+3. The strip behind each edge is painted with the background's own colour and grain, taken only from the depth it belongs to. For exports, a small network of Flashnack's own (0.74 million weights, 3 MB) then corrects that paint. It takes a few seconds, so the preview does without.
 4. Every lens position slides the photo and the painted strips by their depth. This happens on the linear image, before the look.
 
 It was checked on 29 rendered scenes with six real camera positions, by predicting a neighbouring camera's picture from one photo. The scenes come from 12 places that were not used while building it. The model's depth scale was fitted to the true one first, so this scores shape and painting, not distance. LPIPS is a perceptual error (lower is better); PSNR is per-pixel accuracy in dB (higher is better).
@@ -216,10 +216,11 @@ It was checked on 29 rendered scenes with six real camera positions, by predicti
 | Method | LPIPS, whole picture | LPIPS, uncovered parts | PSNR, whole picture | PSNR, uncovered parts |
 |---|---|---|---|---|
 | Plain depth warp | 0.112 | 0.271 | 23.9 | 14.1 |
-| Flashnack | 0.086 | 0.197 | 26.3 | 18.3 |
-| Flashnack's views, painted by LaMa instead | 0.084 | 0.191 | 26.2 | 17.9 |
+| Flashnack, preview | 0.086 | 0.197 | 26.3 | 18.3 |
+| Flashnack, export | 0.083 | 0.186 | 26.3 | 18.4 |
+| Flashnack's views, painted by LaMa (208 MB) instead | 0.084 | 0.191 | 26.2 | 17.9 |
 
-LaMa is a 208 MB AI model. It scores slightly better on LPIPS and slightly worse on PSNR, which is not worth the download.
+That is at 960 px. At 1280 px the network takes the uncovered parts from 0.233 to 0.225. The gain is small, and on ordinary photos hard to see. An earlier version of the network was scored on the same scenes and rejected, so they were not completely unseen for the second one. The network was trained on public domain photos from [PD12M](https://huggingface.co/datasets/Spawning/PD12M).
 </details>
 
 <details>

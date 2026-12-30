@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.1 (2026-12-30)
+
+- Exported wiggles are finished by a small network of Flashnack's own (3 MB), which corrects the paint behind edges. On test scenes the error in those parts drops by 5%. Exports take a few seconds longer; the preview is unchanged.
+
 ## 0.4.0 (2026-12-30)
 
 - **Wiggle:** turn any photo into a wigglegram, the loop that four-lens 3D cameras make. A depth model (Depth Anything V2 Small, 27 MB, downloaded on first use) runs in the browser; Flashnack then builds the four views, paints in what was hidden behind the edges, and develops each view on its own with the look and its own grain. With Depth, Speed, 4 lenses or Smooth, and a point that stays still. Exports as MP4 or GIF, also inside a roll's zip. Works offline after the first use.

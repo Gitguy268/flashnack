@@ -7,7 +7,7 @@ import { areaResize, fitLongEdge } from '../decode/resize.js';
 
 export const FPS = 30;
 const SCREEN_EDGE = 1600, EXPORT_EDGE = 2160, GIF_EDGE = 1080;
-const modelUrl = () => new URL(`${import.meta.env.BASE_URL}wiggle/depth-anything-v2-small-int8.onnx`, document.baseURI).href;
+const modelUrl = (name) => new URL(`${import.meta.env.BASE_URL}wiggle/${name}.onnx`, document.baseURI).href;
 
 export const defaultWiggle = () => ({ on: false, strength: 50, speed: 1.7, motion: 'lenses', focus: null });
 
@@ -69,10 +69,11 @@ export function createWiggle({ engine, getFull, onFrame, onStatus }) {
         return call({ op: 'sweep', frames: devs.map((d) => d.data), w: devs[0].w, h: devs[0].h, turns, focus }, devs.map((d) => d.data.buffer));
       }
       const key = `${p.id}/${turns}/${edge}`;
+      // The fill network takes seconds, so only exports get it.
       if (sceneKey !== key) {
         const dev = sized(await getFull(p), edge);
         sceneKey = '';
-        await call({ op: 'photo', key: `${p.id}/${turns}`, ...dev, turns, model: modelUrl() }, [dev.data.buffer]);
+        await call({ op: 'photo', key: `${p.id}/${turns}`, ...dev, turns, model: modelUrl('depth-anything-v2-small-int8'), fillModel: edge !== SCREEN_EDGE && modelUrl('fill') }, [dev.data.buffer]);
         sceneKey = key;
       }
       return call({ op: 'views', at, strength: strength / 100, focus });

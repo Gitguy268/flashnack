@@ -1,13 +1,13 @@
 // Flashnack - SPDX-License-Identifier: GPL-3.0-only
 // Written 2026-12-30 for Flashnack. Off the main thread: finds the depth of a
 // photo (Depth Anything V2 Small, Apache-2.0, run by onnxruntime-web, MIT) and
-// makes its views, or lines up the frames of a sideways slide.
+// makes its views (hidden strips are finished by Flashnack's own small network), or lines up the frames of a sideways slide.
 
 import * as ort from 'onnxruntime-web/wasm';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import { areaResize } from '../decode/resize.js';
 import {
-  MAX_SHIFT, normalise, refineDepth, splitLayers, paintPlate, renderView, defaultFocus, depthAt, crop, cropBox, quarterTurns,
+  MAX_SHIFT, normalise, refineDepth, splitLayers, paintPlate, renderView, defaultFocus, depthAt, fillBoxes, fillInput, addFill, crop, cropBox, quarterTurns,
 } from './scene.js';
 import { grey, alignTo, applyAlign } from './align.js';
 
@@ -16,13 +16,14 @@ ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardw
 
 const DEPTH_SHORT_EDGE = 518;
 let session = null;
+let fill = null; // the fill network; false when it could not be loaded
 let scene = null; // the last photo, ready to make views from
 const depths = new Map(); // photo -> its small depth map (about 1 MB each), so another size does not need the model
 const DEPTHS_KEPT = 50;
 
 async function loadModel(url, onProgress) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Could not download the depth model (${res.status})`);
+  if (!res.ok) throw new Error(`Could not download the model (${res.status})`);
   const total = Number(res.headers.get('content-length')) || 0, parts = [];
   let got = 0;
   for (const reader = res.body.getReader(); ;) {
@@ -52,12 +53,25 @@ async function findDepth(data, w, h) {
   const out = await session.run({ pixel_values: new ort.Tensor('float32', input, [1, 3, dh, dw]) });
   const t = Object.values(out)[0], d = Float32Array.from(t.data);
   t.dispose();
-  return { d: normalise(d), w: dw, h: dh };
+  return { d: normalise(d), w: dw, h: dh, gain };
+}
+
+/** Finish the painted strips with the fill network. The plain paint is a fair stand-in when the network is not there. */
+async function finishPlate(plate, layers, gain, url) {
+  if (fill === null) fill = await loadModel(url, () => {}).catch((e) => { console.warn('[flashnack] no fill network:', e); return false; });
+  if (!fill) return;
+  const painted = Float32Array.from(plate); // every box sees the plain paint, not its neighbour's result
+  for (const box of fillBoxes(layers)) {
+    const x = fillInput(painted, layers, gain, box);
+    const { y } = await fill.run({ x: new ort.Tensor('float32', x, [1, 6, box.h, box.w]) });
+    addFill(plate, layers, gain, box, x, y.data);
+    y.dispose();
+  }
 }
 
 const ops = {
   /** Work out the depth of a photo and keep it. key: names the photo; turns: quarter turns to put it upright. */
-  async photo({ key, data, w, h, turns, model }, post) {
+  async photo({ key, data, w, h, turns, model, fillModel }, post) {
     const p = quarterTurns(data, w, h, turns);
     let d = depths.get(key);
     if (!d) {
@@ -69,7 +83,9 @@ const ops = {
     }
     const depth = refineDepth(d.d, d.w, d.h, p.data, p.w, p.h);
     const layers = splitLayers(depth, p.w, p.h, MAX_SHIFT * p.w);
-    scene = { w: p.w, h: p.h, rgba: p.data, layers, plate: paintPlate(p.data, layers), focus: defaultFocus(depth, p.w, p.h) };
+    const plate = paintPlate(p.data, layers);
+    if (fillModel) await finishPlate(plate, layers, d.gain, fillModel);
+    scene = { w: p.w, h: p.h, rgba: p.data, layers, plate, focus: defaultFocus(depth, p.w, p.h) };
     return {};
   },
 
