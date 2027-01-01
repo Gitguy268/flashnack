@@ -73,7 +73,7 @@ export function createWiggle({ engine, getFull, onFrame, onStatus }) {
       if (sceneKey !== key) {
         const dev = sized(await getFull(p), edge);
         sceneKey = '';
-        await call({ op: 'photo', key: `${p.id}/${turns}`, ...dev, turns, model: modelUrl('depth-anything-v2-small-int8'), fillModel: edge !== SCREEN_EDGE && modelUrl('fill') }, [dev.data.buffer]);
+        await call({ op: 'photo', key: `${p.id}/${turns}`, ...dev, turns, model: modelUrl('depth-anything-v2-small-int8'), fillModel: edge !== SCREEN_EDGE && modelUrl('fill-v2') }, [dev.data.buffer]);
         sceneKey = key;
       }
       return call({ op: 'views', at, strength: strength / 100, focus });

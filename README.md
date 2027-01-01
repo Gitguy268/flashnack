@@ -208,19 +208,19 @@ The decode runs in a Web Worker. The render runs in WebGPU compute shaders, port
 
 1. [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) estimates the depth, in a Web Worker through onnxruntime-web.
 2. Each pixel at a depth edge joins the side whose colour it matches, so the edges follow the photo.
-3. The strip behind each edge is painted with the background's own colour and grain, taken only from the depth it belongs to. For exports, a small network of Flashnack's own (0.74 million weights, 3 MB) then corrects that paint. It takes a few seconds, so the preview does without.
+3. A thin rim of the photo, 1/320 of the long side, travels with the object in front, so its soft edge does not stay behind. The strip behind each edge is painted with the background's own colour and grain, taken only from the depth it belongs to. For exports, a small network of Flashnack's own ([LvW-WiggleFill v2](https://huggingface.co/Lucasgitguy-co/LvW-WiggleFill), 0.74 million weights, 3 MB) then corrects that paint and the object's outline. It takes a few seconds, so the preview does without.
 4. Every lens position slides the photo and the painted strips by their depth. This happens on the linear image, before the look.
 
-It was checked on 29 rendered scenes with six real camera positions, by predicting a neighbouring camera's picture from one photo. The scenes come from 12 places that were not used while building it. The model's depth scale was fitted to the true one first, so this scores shape and painting, not distance. LPIPS is a perceptual error (lower is better); PSNR is per-pixel accuracy in dB (higher is better).
+It was checked by predicting a neighbouring camera's picture from one photo, on scenes that were kept apart until the end: 60 rendered scenes from two places of [Stereo Dataset](https://huggingface.co/datasets/stereo-dataset/stereo-dataset) that are not in the training data, and 21 scenes photographed with real cameras (Middlebury 2006). The model's depth scale was fitted to the true one first, so this scores shape and painting, not distance. LPIPS is a perceptual error (lower is better); PSNR is per-pixel accuracy in dB (higher is better). "Edges" is everything within 12 px of a part that was hidden. At 1280 px:
 
-| Method | LPIPS, whole picture | LPIPS, uncovered parts | PSNR, whole picture | PSNR, uncovered parts |
+| Method | LPIPS, edges, rendered | LPIPS, edges, real photos | PSNR, edges, rendered | PSNR, edges, real photos |
 |---|---|---|---|---|
-| Plain depth warp | 0.112 | 0.271 | 23.9 | 14.1 |
-| Flashnack, preview | 0.086 | 0.197 | 26.3 | 18.3 |
-| Flashnack, export | 0.083 | 0.186 | 26.3 | 18.4 |
-| Flashnack's views, painted by LaMa (208 MB) instead | 0.084 | 0.191 | 26.2 | 17.9 |
+| Flashnack 0.4.1, export | 0.149 | 0.116 | 24.8 | 24.2 |
+| Flashnack 0.4.1, painted by LaMa (208 MB) instead | 0.149 | 0.116 | 24.6 | 24.1 |
+| Flashnack 0.4.2, preview | 0.143 | 0.107 | 24.9 | 24.2 |
+| Flashnack 0.4.2, export | **0.140** | **0.099** | **25.0** | **24.4** |
 
-That is at 960 px. At 1280 px the network takes the uncovered parts from 0.233 to 0.225. The gain is small, and on ordinary photos hard to see. An earlier version of the network was scored on the same scenes and rejected, so they were not completely unseen for the second one. The network was trained on public domain photos from [PD12M](https://huggingface.co/datasets/Spawning/PD12M).
+At 960 px the export improves from 0.123 to 0.117 and from 0.089 to 0.082. Wide gaps still look smeared, and where the depth map is wrong, as between the bars of a railing, thin slivers remain.
 </details>
 
 <details>

@@ -57,16 +57,17 @@ async function findDepth(data, w, h) {
 }
 
 /** Finish the painted strips with the fill network. The plain paint is a fair stand-in when the network is not there. */
-async function finishPlate(plate, layers, gain, url) {
+async function finishPlate(rgba, plate, layers, gain, url) {
   if (fill === null) fill = await loadModel(url, () => {}).catch((e) => { console.warn('[flashnack] no fill network:', e); return false; });
   if (!fill) return;
-  const painted = Float32Array.from(plate); // every box sees the plain paint, not its neighbour's result
+  const painted = Float32Array.from(plate), alpha = Float32Array.from(layers.alpha); // every box sees the plain paint, not its neighbour's result
   for (const box of fillBoxes(layers)) {
-    const x = fillInput(painted, layers, gain, box);
-    const { y } = await fill.run({ x: new ort.Tensor('float32', x, [1, 6, box.h, box.w]) });
-    addFill(plate, layers, gain, box, x, y.data);
+    const x = fillInput(rgba, painted, layers, gain, box);
+    const { y } = await fill.run({ x: new ort.Tensor('float32', x, [1, 14, box.h, box.w]) });
+    addFill(plate, alpha, layers, gain, box, x, y.data);
     y.dispose();
   }
+  layers.alpha = alpha;
 }
 
 const ops = {
@@ -84,7 +85,7 @@ const ops = {
     const depth = refineDepth(d.d, d.w, d.h, p.data, p.w, p.h);
     const layers = splitLayers(depth, p.w, p.h, MAX_SHIFT * p.w);
     const plate = paintPlate(p.data, layers);
-    if (fillModel) await finishPlate(plate, layers, d.gain, fillModel);
+    if (fillModel) await finishPlate(p.data, plate, layers, d.gain, fillModel);
     scene = { w: p.w, h: p.h, rgba: p.data, layers, plate, focus: defaultFocus(depth, p.w, p.h) };
     return {};
   },

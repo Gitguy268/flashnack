@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.4.2 (2027-01-01)
+
+- **Cleaner edges in wiggles,** in the preview and in exports. Thin outlines that stayed behind next to an object, dark streaks and torn blurry edges are mostly gone.
+- The network that finishes exported wiggles is replaced by a second version. It now also corrects the outline of the object in front, and it was trained on real neighbouring camera views. On 81 scenes it never saw, the error around edges is 5 to 14% lower than with 0.4.1. It is as large as before (3 MB) and exports take as long.
+
 ## 0.4.1 (2026-12-30)
 
 - Exported wiggles are finished by a small network of Flashnack's own (3 MB), which corrects the paint behind edges. On test scenes the error in those parts drops by 5%. Exports take a few seconds longer; the preview is unchanged.

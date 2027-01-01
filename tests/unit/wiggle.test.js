@@ -43,18 +43,29 @@ describe('views from one photo', () => {
       expect(v.data.filter((_, i) => i % 4 === 3).every((a) => a === 1)).toBe(true);
     }
   });
-  it('adds the network’s change to the hidden strips only, at any exposure', () => {
+  it('takes the network’s strip colours and outline, at any exposure, and leaves the rest alone', () => {
     for (const gain of [1, 2]) {
-      const same = Float32Array.from(plate), black = Float32Array.from(plate), boxes = fillBoxes(layers);
-      for (const box of boxes) {
-        expect(box.w % 8 + box.h % 8).toBe(0);
-        const x = fillInput(plate, layers, gain, box);
-        addFill(same, layers, gain, box, x, x);
-        addFill(black, layers, gain, box, x, new Float32Array(x.length));
+      const same = Float32Array.from(plate), black = Float32Array.from(plate), keep = Float32Array.from(layers.alpha), none = Float32Array.from(layers.alpha);
+      for (const box of fillBoxes(layers)) {
+        expect(box.w % 16 + box.h % 16).toBe(0);
+        const n = box.w * box.h, x = fillInput(rgba, plate, layers, gain, box), y = new Float32Array(4 * n);
+        addFill(black, none, layers, gain, box, x, y);
+        y.set(x.subarray(3 * n, 6 * n)); y.set(x.subarray(13 * n), 3 * n);
+        addFill(same, keep, layers, gain, box, x, y);
       }
-      expect(same).toEqual(plate);
-      for (let i = 0; i < W * H; i++) expect(black[i * 4]).toBeCloseTo(layers.label[i] === 1 ? 0 : plate[i * 4], 5);
+      expect(same).toEqual(plate); expect(keep).toEqual(layers.alpha);
+      for (let i = 0; i < W * H; i++) { expect(black[i * 4]).toBeCloseTo(layers.label[i] === 1 ? 0 : plate[i * 4], 5); expect(none[i]).toBe(layers.label[i] ? 0 : layers.alpha[i]); }
     }
+  });
+  it('gives rows that disagree about the depth behind an edge one answer', () => {
+    const w = 1200, h = 300, d = Float32Array.from({ length: w * h }, (_, i) => { const x = i % w, y = Math.floor(i / w); return x >= 500 && x < 700 ? 1 : y % 50 === 0 ? 0.5 : 0.1; });
+    const l = splitLayers(d, w, h, MAX_SHIFT * w), seen = l.plateDepth.filter((_, i) => l.label[i] === 1);
+    expect(seen.length).toBeGreaterThan(1000); expect(Math.max(...seen)).toBeLessThan(0.11);
+  });
+  it('joins the narrow depth steps of a blurred outline to their object, and keeps wide steps', () => {
+    const w = 1280, h = 12, step = (x) => (x < 400 ? 0 : x < 403 ? 0.1 : x < 406 ? 0.3 : x < 409 ? 0.6 : x < 800 ? 1 : x < 803 ? 0.7 : x < 806 ? 0.4 : x < 1000 ? 0 : x < 1060 ? 0.5 : x < 1120 ? 0.75 : 0);
+    const l = splitLayers(Float32Array.from({ length: w * h }, (_, i) => step(i % w)), w, h, MAX_SHIFT * w);
+    expect([...new Set(l.depth)].sort()).toEqual([0, 0.5, 0.75, 1]);
   });
   it('puts soft depth edges on the photo’s own edges', () => {
     const sw = 60, sh = 30, small = new Float32Array(sw * sh);

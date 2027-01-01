@@ -7,7 +7,7 @@
 /** Highest strength: how far the nearest and farthest points slide apart, as a share of the width. */
 export const MAX_SHIFT = 0.04;
 const TEAR = 0.045;     // depth step (0..1) between neighbours that counts as an edge
-const HALO = 2;         // px of the photo's own soft edge that travels with the front object
+const HALO = 1 / 320;    // of the long side: the photo's own soft edge, and the depth map's error there, that travel with the front object
 const FEATHER = 2.5;    // px over which the front object's edge fades into the plate
 const SOFT = 5;         // px beside an edge that may hold some of the front object's blur: no paint from there
 
@@ -90,7 +90,8 @@ export function refineDepth(small, sw, sh, rgba, w, h) {
  */
 export function splitLayers(depth, w, h, maxShift) {
   const n = w * h;
-  const d = dilate(depth, w, h, HALO);
+  const rim = Math.max(2, Math.round(Math.max(w, h) * HALO)), d = dilate(depth, w, h, rim);
+  flattenStairs(d, w, h, rim);
   const alpha = new Float32Array(n).fill(1), plateDepth = Float32Array.from(d), label = new Uint8Array(n), mirror = new Int32Array(n), anchor = new Int32Array(n);
   for (let y = 0; y < h; y++) {
     const row = y * w;
@@ -116,7 +117,52 @@ export function splitLayers(depth, w, h, maxShift) {
       }
     }
   }
-  return { w, h, depth: d, alpha, plateDepth, label, mirror, anchor };
+  return { w, h, depth: d, alpha, plateDepth: steady(plateDepth, label, w, h), label, mirror, anchor };
+}
+
+/**
+ * A blurred outline gives a depth that climbs in narrow steps. Each step would tear off on its own and show up as
+ * a stripe, so steps of at most `most` px join the object they lead up to.
+ */
+function flattenStairs(d, w, h, most) {
+  for (let y = 0; y < h; y++) for (const dir of [1, -1]) { // walk down from the near side, both ways
+    const end = y * w + (dir > 0 ? w - 1 : 0);
+    let p = y * w + (dir > 0 ? 0 : w - 1);
+    while (p !== end) {
+      const top = d[p]; p += dir;
+      if (top - d[p] <= TEAR) continue;
+      let q = p;
+      while (q !== end && Math.abs(d[q + dir] - d[q]) <= TEAR) q += dir;
+      if (q === end || d[q] - d[q + dir] <= TEAR || (q - p) * dir >= most) continue;
+      for (let i = p; i !== q + dir; i += dir) d[i] = top;
+      p = q;
+    }
+  }
+}
+
+/**
+ * The depth behind an edge is found row by row, and rows that disagree show up as streaks. Every band pixel
+ * therefore takes the depth that a quarter of the band around it lies behind.
+ */
+function steady(plateDepth, label, w, h) {
+  const ry = Math.max(2, Math.round(Math.max(w, h) / 120)), rx = ry >> 1, out = Float32Array.from(plateDepth), LEVELS = 2048, count = new Int32Array(LEVELS), level = new Int16Array(w * h).fill(-1);
+  for (let i = 0; i < level.length; i++) if (label[i] === 1) level[i] = Math.round(Math.min(1, Math.max(0, plateDepth[i])) * (LEVELS - 1));
+  for (let x = 0; x < w; x++) { // a window slides down every column; `at` is its answer, `below` how many lie farther away than that
+    let n = 0, at = 0, below = 0;
+    const row = (y, add) => { for (let i = Math.max(0, x - rx); i <= Math.min(w - 1, x + rx); i++) { const v = level[y * w + i]; if (v >= 0) { count[v] += add; n += add; if (v < at) below += add; } } };
+    for (let y = 0; y < Math.min(h, ry); y++) row(y, 1);
+    for (let y = 0; y < h; y++) {
+      if (y + ry < h) row(y + ry, 1);
+      if (y > ry) row(y - ry - 1, -1);
+      if (level[y * w + x] < 0) continue;
+      const rank = (n - 1) >> 2;
+      while (below > rank) below -= count[--at];
+      while (below + count[at] <= rank) below += count[at++];
+      out[y * w + x] = at / (LEVELS - 1);
+    }
+    for (let y = Math.max(0, h - 1 - ry); y < h; y++) row(y, -1);
+  }
+  return out;
 }
 
 /**
@@ -132,7 +178,8 @@ export function paintPlate(rgba, { w, h, depth, plateDepth, label, mirror, ancho
     const x = at % w, y = (at - x) / w, step = r > 6 ? 2 : 1;
     let n = 0;
     res[0] = res[1] = res[2] = 0;
-    for (let j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j += step) for (let i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i += step) {
+    // even rows and columns when skipping, for every pixel alike: otherwise neighbours see different samples and the paint gets stripes
+    for (let j = Math.max(0, y - r) & -step; j <= Math.min(h - 1, y + r); j += step) for (let i = Math.max(0, x - r) & -step; i <= Math.min(w - 1, x + r); i += step) {
       const q = j * w + i;
       if (label[q] === 1 || label[q] === 3 || Math.abs(depth[q] - back) > TEAR) continue;
       res[0] += rgba[q * 4]; res[1] += rgba[q * 4 + 1]; res[2] += rgba[q * 4 + 2]; n++;
@@ -165,30 +212,35 @@ export function fillBoxes({ w, h, label }) {
   const boxes = [];
   for (let ty = 0; ty < h; ty += TILE) for (let tx = 0; tx < w; tx += TILE) {
     let x0 = w, x1 = -1, y0 = h, y1 = -1;
-    for (let y = ty; y < Math.min(h, ty + TILE); y++) for (let x = tx; x < Math.min(w, tx + TILE); x++) if (label[y * w + x] === 1) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    // core: what this box may change. The network halves the size three times, so its sides are multiples of 8.
-    if (x1 >= 0) boxes.push({ core: [x0, y0, x1, y1], left: x0 - MARGIN, top: y0 - MARGIN, w: Math.ceil((x1 - x0 + 1 + 2 * MARGIN) / 8) * 8, h: Math.ceil((y1 - y0 + 1 + 2 * MARGIN) / 8) * 8 });
+    for (let y = ty; y < Math.min(h, ty + TILE); y++) for (let x = tx; x < Math.min(w, tx + TILE); x++) if (label[y * w + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    // core: what this box may change. The large network halves the size four times, so the sides are multiples of 16.
+    if (x1 >= 0) boxes.push({ core: [x0, y0, x1, y1], left: x0 - MARGIN, top: y0 - MARGIN, w: Math.ceil((x1 - x0 + 1 + 2 * MARGIN) / 16) * 16, h: Math.ceil((y1 - y0 + 1 + 2 * MARGIN) / 16) * 16 });
   }
   return boxes;
 }
 
-/** What the network sees of a box: the plate as sRGB, which pixels are band, which it must not trust, and the plate's depth. gain evens out the exposure. */
-export function fillInput(plate, { w, h, label, plateDepth }, gain, box) {
-  const n = box.w * box.h, x = new Float32Array(6 * n);
+/**
+ * What the network sees of a box, 14 planes: photo, painted plate and the photo mirrored over the edge (sRGB), which
+ * pixels are band, which are the front object's rim, both depths and the outline. gain evens out the exposure.
+ */
+export function fillInput(rgba, plate, { w, h, label, depth, plateDepth, mirror, alpha }, gain, box) {
+  const n = box.w * box.h, x = new Float32Array(14 * n), see = (v) => encode(clamp(v * gain, 0, 1));
   for (let j = 0; j < box.h; j++) for (let i = 0; i < box.w; i++) {
-    const p = clamp(box.top + j, 0, h - 1) * w + clamp(box.left + i, 0, w - 1), o = j * box.w + i;
-    for (let c = 0; c < 3; c++) x[c * n + o] = encode(clamp(plate[p * 4 + c] * gain, 0, 1));
-    x[3 * n + o] = +(label[p] === 1); x[4 * n + o] = +(label[p] >= 2); x[5 * n + o] = clamp(plateDepth[p], 0, 1);
+    const p = clamp(box.top + j, 0, h - 1) * w + clamp(box.left + i, 0, w - 1), o = j * box.w + i, m = label[p] === 1 ? mirror[p] : p;
+    for (let c = 0; c < 3; c++) { x[c * n + o] = see(rgba[p * 4 + c]); x[(3 + c) * n + o] = see(plate[p * 4 + c]); x[(6 + c) * n + o] = see(rgba[m * 4 + c]); }
+    x[9 * n + o] = +(label[p] === 1); x[10 * n + o] = +(label[p] >= 2);
+    x[11 * n + o] = clamp(depth[p], 0, 1); x[12 * n + o] = clamp(plateDepth[p], 0, 1); x[13 * n + o] = alpha[p];
   }
   return x;
 }
 
-/** Add what the network changed in a box (output y for input x) to the band of `plate`, in place. */
-export function addFill(plate, { w, label }, gain, box, x, y) {
+/** Put the network's answer for a box (output y for input x) into `plate` (the band's colours) and `alpha` (the outline), in place. */
+export function addFill(plate, alpha, { w, label }, gain, box, x, y) {
   const n = box.w * box.h, [x0, y0, x1, y1] = box.core;
   for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
     const p = j * w + i, o = (j - box.top) * box.w + i - box.left;
-    if (label[p] === 1) for (let c = 0; c < 3; c++) plate[p * 4 + c] = Math.max(0, plate[p * 4 + c] + (decode(clamp(y[c * n + o], 0, 1)) - decode(x[c * n + o])) / gain);
+    if (label[p] === 1) for (let c = 0; c < 3; c++) plate[p * 4 + c] = Math.max(0, plate[p * 4 + c] + (decode(clamp(y[c * n + o], 0, 1)) - decode(x[(3 + c) * n + o])) / gain);
+    if (label[p]) alpha[p] = y[3 * n + o];
   }
 }
 
